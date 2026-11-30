@@ -34,6 +34,7 @@ export const MODULE_META: ModuleMeta[] = [
 const ModulePlaceholder = () => import('@/views/common/ModulePlaceholderView.vue')
 const PriceConfigView = () => import('@/views/strategy/PriceConfigView.vue')
 const BoilerPeriodConfigView = () => import('@/views/strategy/BoilerPeriodConfigView.vue')
+const TimeSharingEnergyView = () => import('@/views/analysis/TimeSharingEnergyView.vue')
 const ForbiddenView = () => import('@/views/error/ForbiddenView.vue')
 const NotFoundView = () => import('@/views/error/NotFoundView.vue')
 
@@ -63,7 +64,7 @@ export const PAGE_ROUTES: RouteRecordRaw[] = [
   {
     path: 'analysis/sharing',
     name: 'analysis-sharing',
-    component: ModulePlaceholder,
+    component: TimeSharingEnergyView,
     meta: { title: '分时能耗', permission: 'analysis:sharing', module: 'analysis', navOrder: 1 }
   },
   {

@@ -8,6 +8,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.validation.BindException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -45,6 +46,20 @@ public class GlobalExceptionHandler {
         String message = ex.getConstraintViolations().stream()
                 .findFirst()
                 .map(violation -> violation.getMessage())
+                .orElse(ErrorCode.PARAM_INVALID.getMessage());
+        return ResponseEntity.status(ErrorCode.PARAM_INVALID.getHttpStatus())
+                .body(Result.error(ErrorCode.PARAM_INVALID, message));
+    }
+
+    /**
+     * 查询参数对象（@ModelAttribute）的校验失败会抛出 BindException，
+     * 与请求体校验分开处理，避免落到兜底 500。
+     */
+    @ExceptionHandler(BindException.class)
+    public ResponseEntity<Result<Void>> handleBindException(BindException ex) {
+        String message = ex.getBindingResult().getFieldErrors().stream()
+                .findFirst()
+                .map(FieldError::getDefaultMessage)
                 .orElse(ErrorCode.PARAM_INVALID.getMessage());
         return ResponseEntity.status(ErrorCode.PARAM_INVALID.getHttpStatus())
                 .body(Result.error(ErrorCode.PARAM_INVALID, message));

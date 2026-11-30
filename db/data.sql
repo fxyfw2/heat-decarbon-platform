@@ -6,8 +6,9 @@
 --   1. 依赖 schema.sql 已执行，且仅在空库初始化时使用。
 --   2. 演示账号统一口令为 123456，库内保存 BCrypt 散列。
 --   3. 菜单与按钮权限码是前端路由过滤与服务端接口鉴权的共同依据。
---   4. 本文件当前覆盖认证、通用参数、分时电价与电锅炉运行时段；设备、测点、
---      告警、工单、健康、订阅等业务种子由对应功能票追加。
+--   4. 本文件当前覆盖认证、通用参数、分时电价、电锅炉运行时段，以及设备、
+--      测点、测点历史值与分时能耗聚合；告警、工单、健康、订阅等业务种子
+--      由对应功能票追加。
 -- =====================================================================
 
 SET NAMES utf8mb4;
@@ -141,3 +142,152 @@ VALUES (1, '2026-08', 1.1898, 0.9915, 0.5766, 0.2413, 0.1802, '2026-08-01', 1, '
 INSERT INTO cfg_boiler_period (id, start_time, end_time, running, sort_no, status, remark, create_by, create_time, update_by, update_time, deleted)
 VALUES (1, '13:50:00', '22:00:00', 0, 1, 1, '白天高峰停运', 0, NOW(), 0, NOW(), 0),
        (2, '22:00:00', '13:50:00', 1, 2, 1, '夜间谷段运行，跨零点', 0, NOW(), 0, NOW(), 0);
+
+-- ---------------------------------------------------------------------
+-- 设备与测点：热泵、电锅炉、循环泵、余热回收与蓄热罐，以及 9 块电表
+-- ---------------------------------------------------------------------
+INSERT INTO dev_device_type (id, type_code, type_name, icon, sort_no, status, create_by, create_time, update_by, update_time, deleted)
+VALUES (1, 'HEAT_PUMP', '高温热泵', 'heat-pump', 1, 1, 0, NOW(), 0, NOW(), 0),
+       (2, 'BOILER', '电极蒸汽锅炉', 'boiler', 2, 1, 0, NOW(), 0, NOW(), 0),
+       (3, 'CIRCULATOR', '循环泵机组', 'pump', 3, 1, 0, NOW(), 0, NOW(), 0),
+       (4, 'WASTE_HEAT', '余热回收机组', 'waste-heat', 4, 1, 0, NOW(), 0, NOW(), 0),
+       (5, 'TANK', '蓄热水罐', 'tank', 5, 1, 0, NOW(), 0, NOW(), 0);
+
+INSERT INTO dev_device (id, device_code, device_name, type_id, model, install_date, commission_date, rated_power, rated_capacity, area_code, location, run_status, design_life_years, remark, create_by, create_time, update_by, update_time, deleted)
+VALUES (1, 'HP-001', '高温热泵机组', 1, 'HTHP-1200', '2024-06-15', '2024-09-01', 1200.00, 3200.00, 'G', 'G 区热泵机房', 'RUNNING', 15, '高温热泵主机', 0, NOW(), 0, NOW(), 0),
+       (2, 'EB-001', '电极蒸汽锅炉', 2, 'EVB-2000', '2024-07-10', '2024-10-01', 2000.00, 8.00, 'H', 'H 区锅炉房', 'RUNNING', 15, '额定产汽 8 t/h', 0, NOW(), 0, NOW(), 0),
+       (3, 'EB-001-AUX', '电极蒸汽锅炉辅机', 2, 'EVB-AUX', '2024-07-10', '2024-10-01', 160.00, NULL, 'H', 'H 区锅炉房', 'RUNNING', 15, '给水泵、风机与控制柜等辅机总表', 0, NOW(), 0, NOW(), 0),
+       (4, 'CP-6-1', '循环泵机组 6#-1', 3, 'KQSN-350', '2024-05-20', '2024-09-01', 110.00, NULL, 'G', 'G 区循环泵房', 'RUNNING', 12, '一次网循环泵', 0, NOW(), 0, NOW(), 0),
+       (5, 'CP-6-2', '循环泵机组 6#-2', 3, 'KQSN-350', '2024-05-20', '2024-09-01', 110.00, NULL, 'G', 'G 区循环泵房', 'RUNNING', 12, '一次网循环泵', 0, NOW(), 0, NOW(), 0),
+       (6, 'CP-3-1', '循环泵机组 3#-1', 3, 'KQSN-250', '2024-05-20', '2024-09-01', 55.00, NULL, 'G', 'G 区循环泵房', 'RUNNING', 12, '二次网循环泵', 0, NOW(), 0, NOW(), 0),
+       (7, 'CP-3-2', '循环泵机组 3#-2', 3, 'KQSN-250', '2024-05-20', '2024-09-01', 55.00, NULL, 'G', 'G 区循环泵房', 'RUNNING', 12, '二次网循环泵', 0, NOW(), 0, NOW(), 0),
+       (8, 'CP-4-1', '循环泵机组 4#-1', 3, 'KQSN-200', '2024-05-20', '2024-09-01', 37.00, NULL, 'H', 'H 区循环泵房', 'RUNNING', 12, '末端循环泵', 0, NOW(), 0, NOW(), 0),
+       (9, 'CP-4-2', '循环泵机组 4#-2', 3, 'KQSN-200', '2024-05-20', '2024-09-01', 37.00, NULL, 'H', 'H 区循环泵房', 'RUNNING', 12, '末端循环泵', 0, NOW(), 0, NOW(), 0),
+       (10, 'WH-001', '余热回收机组', 4, 'WHR-800', '2024-06-01', '2024-09-15', 800.00, NULL, 'G', 'G 区余热回收间', 'RUNNING', 15, '烟气与凝结水余热回收', 0, NOW(), 0, NOW(), 0),
+       (11, 'TANK-001', '蓄热水罐', 5, 'TANK-1200', '2024-06-01', '2024-09-15', NULL, 1200.00, 'COMMON', 'G 区与 H 区之间', 'RUNNING', 20, '蓄热容量 1200 GJ', 0, NOW(), 0, NOW(), 0);
+
+INSERT INTO dev_point (id, point_code, point_name, device_id, point_type, unit, collect_cycle_sec, tag_address, min_value, max_value, sort_no, status, create_by, create_time, update_by, update_time, deleted)
+VALUES (1, 'METER.HP001.KWH', '高温热泵电表电量', 1, 'ENERGY', 'kWh', 60, 'Modbus.HP001.40001', 0, 9999999, 1, 1, 0, NOW(), 0, NOW(), 0),
+       (2, 'METER.EB001.KWH', '电极蒸汽锅炉电表电量', 2, 'ENERGY', 'kWh', 60, 'Modbus.EB001.40001', 0, 9999999, 1, 1, 0, NOW(), 0, NOW(), 0),
+       (3, 'METER.EB001AUX.KWH', '电极蒸汽锅炉辅机电表电量', 3, 'ENERGY', 'kWh', 60, 'Modbus.EB001AUX.40001', 0, 9999999, 1, 1, 0, NOW(), 0, NOW(), 0),
+       (4, 'METER.CP61.KWH', '循环泵机组 6#-1 电表电量', 4, 'ENERGY', 'kWh', 60, 'Modbus.CP61.40001', 0, 9999999, 1, 1, 0, NOW(), 0, NOW(), 0),
+       (5, 'METER.CP62.KWH', '循环泵机组 6#-2 电表电量', 5, 'ENERGY', 'kWh', 60, 'Modbus.CP62.40001', 0, 9999999, 1, 1, 0, NOW(), 0, NOW(), 0),
+       (6, 'METER.CP31.KWH', '循环泵机组 3#-1 电表电量', 6, 'ENERGY', 'kWh', 60, 'Modbus.CP31.40001', 0, 9999999, 1, 1, 0, NOW(), 0, NOW(), 0),
+       (7, 'METER.CP32.KWH', '循环泵机组 3#-2 电表电量', 7, 'ENERGY', 'kWh', 60, 'Modbus.CP32.40001', 0, 9999999, 1, 1, 0, NOW(), 0, NOW(), 0),
+       (8, 'METER.CP41.KWH', '循环泵机组 4#-1 电表电量', 8, 'ENERGY', 'kWh', 60, 'Modbus.CP41.40001', 0, 9999999, 1, 1, 0, NOW(), 0, NOW(), 0),
+       (9, 'METER.CP42.KWH', '循环泵机组 4#-2 电表电量', 9, 'ENERGY', 'kWh', 60, 'Modbus.CP42.40001', 0, 9999999, 1, 1, 0, NOW(), 0, NOW(), 0);
+
+-- ---------------------------------------------------------------------
+-- 测点历史值：2026-08-01 至 2026-11-30 逐小时区间电量（kWh）
+-- 用递归 CTE 生成 122 天 × 24 小时 × 9 个电表，避免逐行罗列两万余条记录。
+-- 演示种子按小时归档以控制数据量，生产采集周期以 dev_point.collect_cycle_sec 为准。
+-- 数值随分时时段起伏：尖峰高负荷、夜间低谷，便于分时能耗页展示差异。
+-- ---------------------------------------------------------------------
+INSERT INTO ts_point_value (point_id, ts, point_value, quality, create_by, create_time, update_by, update_time, deleted)
+WITH RECURSIVE day_seq (n) AS (
+    SELECT 0
+    UNION ALL
+    SELECT n + 1 FROM day_seq WHERE n < 121
+),
+hour_seq (h) AS (
+    SELECT 0
+    UNION ALL
+    SELECT h + 1 FROM hour_seq WHERE h < 23
+)
+SELECT p.id,
+       DATE_ADD(DATE_ADD('2026-08-01 00:00:00', INTERVAL d.n DAY), INTERVAL h.h HOUR),
+       ROUND(
+           (CASE p.point_code
+                WHEN 'METER.HP001.KWH' THEN 92.00
+                WHEN 'METER.EB001.KWH' THEN 118.00
+                WHEN 'METER.EB001AUX.KWH' THEN 16.00
+                WHEN 'METER.CP61.KWH' THEN 21.00
+                WHEN 'METER.CP62.KWH' THEN 21.00
+                WHEN 'METER.CP31.KWH' THEN 14.00
+                WHEN 'METER.CP32.KWH' THEN 14.00
+                WHEN 'METER.CP41.KWH' THEN 10.00
+                WHEN 'METER.CP42.KWH' THEN 10.00
+                ELSE 0
+            END)
+           * (CASE
+                  WHEN h.h IN (19, 20) THEN 1.55
+                  WHEN h.h BETWEEN 11 AND 14 OR h.h BETWEEN 17 AND 18 THEN 1.25
+                  WHEN h.h BETWEEN 8 AND 10 OR h.h BETWEEN 15 AND 16 OR h.h BETWEEN 21 AND 22 THEN 1.00
+                  WHEN h.h IN (6, 7, 23) THEN 0.55
+                  ELSE 0.32
+              END)
+           * (0.90 + 0.20 * (DAYOFMONTH(DATE_ADD('2026-08-01', INTERVAL d.n DAY)) % 5) / 4),
+           4),
+       1, 0, NOW(), 0, NOW(), 0
+FROM day_seq d
+CROSS JOIN hour_seq h
+CROSS JOIN dev_point p
+WHERE p.point_type = 'ENERGY'
+  AND p.deleted = 0;
+
+-- 每个测点回填一行最新值，取历史值中的最大时间
+INSERT INTO ts_point_latest (point_id, point_value, ts, quality, create_by, create_time, update_by, update_time, deleted)
+SELECT v.point_id, v.point_value, v.ts, v.quality, 0, NOW(), 0, NOW(), 0
+FROM ts_point_value v
+INNER JOIN (
+    SELECT point_id, MAX(ts) AS max_ts
+    FROM ts_point_value
+    WHERE deleted = 0
+    GROUP BY point_id
+) latest ON latest.point_id = v.point_id AND latest.max_ts = v.ts
+WHERE v.deleted = 0;
+
+-- ---------------------------------------------------------------------
+-- 分时能耗日聚合：由历史值直接汇总，保证总能耗等于五个分项之和
+-- 时段口径（ADR-0003）：深谷 0-3 点；谷 3-8 点与 23 点；平 8-11、15-17、21-23 点；
+-- 峰 11-15、17-19 点；尖 19-21 点。以下 CASE 与 TimeSharingEnergyMapper 保持一致。
+-- ---------------------------------------------------------------------
+INSERT INTO stat_energy_sharing_daily (stat_date, device_id, device_name, total_energy, sharp_energy, peak_energy, flat_energy, valley_energy, deep_valley_energy, unit, create_by, create_time, update_by, update_time, deleted)
+SELECT DATE(v.ts),
+       p.device_id,
+       MAX(d.device_name),
+       SUM(v.point_value),
+       SUM(CASE WHEN HOUR(v.ts) IN (19, 20) THEN v.point_value ELSE 0 END),
+       SUM(CASE WHEN HOUR(v.ts) BETWEEN 11 AND 14 OR HOUR(v.ts) BETWEEN 17 AND 18 THEN v.point_value ELSE 0 END),
+       SUM(CASE WHEN HOUR(v.ts) BETWEEN 8 AND 10 OR HOUR(v.ts) BETWEEN 15 AND 16 OR HOUR(v.ts) BETWEEN 21 AND 22 THEN v.point_value ELSE 0 END),
+       SUM(CASE WHEN HOUR(v.ts) BETWEEN 3 AND 7 OR HOUR(v.ts) = 23 THEN v.point_value ELSE 0 END),
+       SUM(CASE WHEN HOUR(v.ts) BETWEEN 0 AND 2 THEN v.point_value ELSE 0 END),
+       'kWh', 0, NOW(), 0, NOW(), 0
+FROM ts_point_value v
+INNER JOIN dev_point p ON p.id = v.point_id AND p.point_type = 'ENERGY' AND p.deleted = 0
+INNER JOIN dev_device d ON d.id = p.device_id AND d.deleted = 0
+WHERE v.deleted = 0
+GROUP BY DATE(v.ts), p.device_id;
+
+-- 系统总表（device_id = 0）：对设备行求和
+INSERT INTO stat_energy_sharing_daily (stat_date, device_id, device_name, total_energy, sharp_energy, peak_energy, flat_energy, valley_energy, deep_valley_energy, unit, create_by, create_time, update_by, update_time, deleted)
+SELECT d.stat_date,
+       0,
+       '系统总表',
+       SUM(d.total_energy),
+       SUM(d.sharp_energy),
+       SUM(d.peak_energy),
+       SUM(d.flat_energy),
+       SUM(d.valley_energy),
+       SUM(d.deep_valley_energy),
+       'kWh', 0, NOW(), 0, NOW(), 0
+FROM stat_energy_sharing_daily d
+WHERE d.device_id > 0
+  AND d.deleted = 0
+GROUP BY d.stat_date;
+
+-- 分时能耗月聚合：由日聚合汇总，包含系统总表
+INSERT INTO stat_energy_sharing_monthly (stat_month, device_id, device_name, total_energy, sharp_energy, peak_energy, flat_energy, valley_energy, deep_valley_energy, unit, create_by, create_time, update_by, update_time, deleted)
+SELECT DATE_FORMAT(stat_date, '%Y-%m'),
+       device_id,
+       MAX(device_name),
+       SUM(total_energy),
+       SUM(sharp_energy),
+       SUM(peak_energy),
+       SUM(flat_energy),
+       SUM(valley_energy),
+       SUM(deep_valley_energy),
+       'kWh', 0, NOW(), 0, NOW(), 0
+FROM stat_energy_sharing_daily
+WHERE deleted = 0
+GROUP BY DATE_FORMAT(stat_date, '%Y-%m'), device_id;
