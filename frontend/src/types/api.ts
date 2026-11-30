@@ -29,3 +29,14 @@ export class BusinessError extends Error {
     this.code = code
   }
 }
+
+declare module 'axios' {
+  export interface AxiosRequestConfig<D = any> {
+    /**
+     * 静默请求：失败时不弹全局错误提示，由调用方自行降级。
+     */
+    silent?: boolean
+  }
+}
+
+export {}

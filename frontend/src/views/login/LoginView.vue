@@ -166,7 +166,7 @@ async function handleSubmit(): Promise<void> {
   try {
     await userStore.login({ username: form.username.trim(), password: form.password })
     ElMessage.success('登录成功')
-    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
+    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/overview'
     await router.replace(redirect)
   } catch {
     // 失败提示由请求拦截器统一给出，此处仅结束加载态

@@ -24,12 +24,15 @@ service.interceptors.response.use(
     const result = error.response?.data
     const message = result?.message || (status ? `请求失败（HTTP ${status}）` : '网络连接异常，请检查后端服务是否已启动')
     const isLoginRequest = Boolean(error.config?.url?.includes('/auth/login'))
+    const silent = error.config?.silent === true
 
     if (status === 401 && !isLoginRequest) {
       removeToken()
-      ElMessage.warning(message)
+      if (!silent) {
+        ElMessage.warning(message)
+      }
       redirectToLogin()
-    } else {
+    } else if (!silent) {
       ElMessage.error(message)
     }
     return Promise.reject(error)
@@ -45,7 +48,9 @@ async function request<T>(config: AxiosRequestConfig): Promise<T> {
   if (result.code === 0) {
     return result.data
   }
-  ElMessage.error(result.message || '请求失败')
+  if (!config.silent) {
+    ElMessage.error(result.message || '请求失败')
+  }
   throw new BusinessError(result.code, result.message)
 }
 
@@ -58,17 +63,17 @@ function redirectToLogin(): void {
 }
 
 export const http = {
-  get<T>(url: string, params?: Record<string, unknown>): Promise<T> {
-    return request<T>({ url, method: 'get', params })
+  get<T>(url: string, params?: Record<string, unknown>, config?: AxiosRequestConfig): Promise<T> {
+    return request<T>({ ...config, url, method: 'get', params })
   },
-  post<T>(url: string, data?: unknown): Promise<T> {
-    return request<T>({ url, method: 'post', data })
+  post<T>(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<T> {
+    return request<T>({ ...config, url, method: 'post', data })
   },
-  put<T>(url: string, data?: unknown): Promise<T> {
-    return request<T>({ url, method: 'put', data })
+  put<T>(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<T> {
+    return request<T>({ ...config, url, method: 'put', data })
   },
-  delete<T>(url: string, params?: Record<string, unknown>): Promise<T> {
-    return request<T>({ url, method: 'delete', params })
+  delete<T>(url: string, params?: Record<string, unknown>, config?: AxiosRequestConfig): Promise<T> {
+    return request<T>({ ...config, url, method: 'delete', params })
   }
 }
 

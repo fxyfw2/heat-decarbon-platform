@@ -63,6 +63,11 @@ thermal:
     # 默认密钥仅供本地演示与软著审查；生产部署必须通过 JWT_SECRET 覆盖为随机强密钥。
     secret: ${JWT_SECRET:thermal-decarbon-platform-jwt-secret-2026-0a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p}
     expire-hours: 8
+  realtime:
+    # 服务端按该间隔推送运行模式状态；前端按消息间隔判定连接假死并重连。
+    push-interval-ms: 5000
+    # 握手来源白名单，令牌仍由握手拦截器逐次校验；生产可收紧为实际访问域名。
+    allowed-origin-patterns: "*"
 
 logging:
   level:

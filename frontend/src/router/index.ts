@@ -1,31 +1,34 @@
-import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+import { createRouter, createWebHistory } from 'vue-router'
 import { APP_NAME } from '@/config'
+import DefaultLayout from '@/layouts/DefaultLayout.vue'
+import { PAGE_ROUTES } from '@/router/pages'
 import { useUserStore } from '@/stores/user'
-
-const routes: RouteRecordRaw[] = [
-  {
-    path: '/login',
-    name: 'login',
-    component: () => import('@/views/login/LoginView.vue'),
-    meta: { title: '登录', public: true }
-  },
-  {
-    // 临时验证页：仅用于验证登录、令牌持久化与 /auth/info 闭环。
-    // 02 票接入导航壳后，根路径改为进入运行总览 /overview。
-    path: '/',
-    name: 'home',
-    component: () => import('@/views/placeholder/PlaceholderView.vue'),
-    meta: { title: '登录验证', requiresAuth: true }
-  },
-  {
-    path: '/:pathMatch(.*)*',
-    redirect: '/'
-  }
-]
 
 const router = createRouter({
   history: createWebHistory(),
-  routes,
+  routes: [
+    {
+      path: '/login',
+      name: 'login',
+      component: () => import('@/views/login/LoginView.vue'),
+      meta: { title: '登录', public: true }
+    },
+    {
+      path: '/',
+      component: DefaultLayout,
+      redirect: '/overview',
+      children: PAGE_ROUTES
+    },
+    // 模块父路径与 sys_permission.route_path 对齐，直接输入时进入该模块首页
+    { path: '/settlement', redirect: '/settlement/query' },
+    { path: '/analysis', redirect: '/analysis/sharing' },
+    { path: '/strategy', redirect: '/strategy/dispatch' },
+    { path: '/ops', redirect: '/ops/alarm' },
+    {
+      path: '/:pathMatch(.*)*',
+      redirect: '/404'
+    }
+  ],
   scrollBehavior: () => ({ top: 0 })
 })
 
@@ -35,7 +38,7 @@ router.beforeEach(async (to) => {
 
   if (to.meta.public) {
     if (to.path === '/login' && userStore.token) {
-      return { path: '/' }
+      return { path: '/overview' }
     }
     return true
   }
@@ -51,6 +54,11 @@ router.beforeEach(async (to) => {
       userStore.reset()
       return { path: '/login', query: { redirect: to.fullPath } }
     }
+  }
+
+  const permission = to.meta.permission
+  if (permission && !userStore.hasPermission(permission)) {
+    return { path: '/403', query: { from: to.fullPath } }
   }
 
   return true
