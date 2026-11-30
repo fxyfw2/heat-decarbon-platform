@@ -13,6 +13,7 @@ import com.lvbosen.thermal.common.accounting.SavingResult;
 import com.lvbosen.thermal.common.accounting.mapper.AccountingMapper;
 import com.lvbosen.thermal.common.api.ErrorCode;
 import com.lvbosen.thermal.common.exception.BusinessException;
+import com.lvbosen.thermal.module.settlement.enums.SettlementType;
 import com.lvbosen.thermal.module.settlement.service.SettlementService;
 import com.lvbosen.thermal.module.settlement.support.SettlementConstants;
 import com.lvbosen.thermal.module.settlement.vo.SettlementBoilerTierVO;
@@ -179,7 +180,7 @@ public class SettlementServiceImpl implements SettlementService {
         SettlementPreviewVO vo = new SettlementPreviewVO();
         vo.setProjectName(resolveProjectName(rawParams));
         vo.setSettlementNo("NO." + start + "~" + end);
-        vo.setSettlementType("RANGE");
+        vo.setSettlementType(SettlementType.RANGE.name());
         vo.setSheetTitle("月度收益结算单");
         vo.setPeriodStart(start);
         vo.setPeriodEnd(end);
@@ -201,20 +202,24 @@ public class SettlementServiceImpl implements SettlementService {
         List<SettlementHeatPumpTierVO> rows = new ArrayList<>();
         BigDecimal totalHeatPump = BigDecimal.ZERO;
         BigDecimal totalPump = BigDecimal.ZERO;
+        BigDecimal totalPumpFee = BigDecimal.ZERO;
         BigDecimal totalFee = BigDecimal.ZERO;
         for (EnergyTier tier : BILL_TIERS) {
             BigDecimal heatPumpEnergy = SavingMath.display(
                     result.getHeatPumpEnergy().getTierEnergy(tier), QUANTITY_SCALE);
             BigDecimal pumpEnergy = SavingMath.display(
                     result.getPumpEnergy().getTierEnergy(tier), QUANTITY_SCALE);
+            BigDecimal pumpFee = SavingMath.display(
+                    result.getPumpEnergy().getTierFee(tier), AMOUNT_SCALE);
             BigDecimal fee = SavingMath.display(result.getHeatPumpEnergy().getTierFee(tier)
                     .add(result.getPumpEnergy().getTierFee(tier)), AMOUNT_SCALE);
-            rows.add(heatPumpRow(tier, heatPumpEnergy, pumpEnergy, fee));
+            rows.add(heatPumpRow(tier, heatPumpEnergy, pumpEnergy, pumpFee, fee));
             totalHeatPump = totalHeatPump.add(heatPumpEnergy);
             totalPump = totalPump.add(pumpEnergy);
+            totalPumpFee = totalPumpFee.add(pumpFee);
             totalFee = totalFee.add(fee);
         }
-        rows.add(heatPumpRow(EnergyTier.TOTAL, totalHeatPump, totalPump, totalFee));
+        rows.add(heatPumpRow(EnergyTier.TOTAL, totalHeatPump, totalPump, totalPumpFee, totalFee));
 
         BigDecimal income = SavingMath.display(
                 SavingCalculator.heatPumpRevenue(heatSupply, heatPrice, totalFee), AMOUNT_SCALE);
@@ -222,6 +227,7 @@ public class SettlementServiceImpl implements SettlementService {
         vo.setAreaScope("GH");
         vo.setHeatSupplyGj(heatSupply);
         vo.setRows(rows);
+        vo.setPumpFee(totalPumpFee);
         vo.setSavingIncome(income);
         vo.setFormulaDesc("热泵节费收益 = 改造前热量单价 × 热泵供应热量 − 热泵系统电费 = "
                 + number(heatPrice, AMOUNT_SCALE) + " × " + number(heatSupply, QUANTITY_SCALE)
@@ -230,12 +236,14 @@ public class SettlementServiceImpl implements SettlementService {
     }
 
     private SettlementHeatPumpTierVO heatPumpRow(EnergyTier tier, BigDecimal heatPumpEnergy,
-                                                 BigDecimal pumpEnergy, BigDecimal fee) {
+                                                 BigDecimal pumpEnergy, BigDecimal pumpFee,
+                                                 BigDecimal fee) {
         SettlementHeatPumpTierVO row = new SettlementHeatPumpTierVO();
         row.setTier(tier.name());
         row.setTierLabel(tier.getLabel());
         row.setHeatPumpEnergy(heatPumpEnergy);
         row.setPumpEnergy(pumpEnergy);
+        row.setPumpFee(pumpFee);
         row.setFee(fee);
         return row;
     }

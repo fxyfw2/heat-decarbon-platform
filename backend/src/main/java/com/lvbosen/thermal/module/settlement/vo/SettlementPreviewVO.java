@@ -23,7 +23,7 @@ public class SettlementPreviewVO {
     @Schema(description = "单据编号 NO.开始日期~结束日期", example = "NO.2026-08-01~2026-08-05")
     private String settlementNo;
 
-    @Schema(description = "单据类型：RANGE 试算", example = "RANGE")
+    @Schema(description = "单据类型：RANGE 区间试算 / MONTH 月度正式", example = "RANGE")
     private String settlementType;
 
     @Schema(description = "单据名称", example = "月度收益结算单")

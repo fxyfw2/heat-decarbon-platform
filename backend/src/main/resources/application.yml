@@ -73,6 +73,9 @@ thermal:
     push-interval-ms: 5000
     # 握手来源白名单，令牌仍由握手拦截器逐次校验；生产可收紧为实际访问域名。
     allowed-origin-patterns: "*"
+  mail:
+    # 结算单邮件发件人；SMTP 服务器复用 spring.mail.*，生产通过 MAIL_HOST/MAIL_FROM 覆盖。
+    from: ${MAIL_FROM:settlement@lvbosen.com}
 
 logging:
   level:

@@ -1,10 +1,10 @@
 <template>
-  <section class="settlement-query">
-    <header class="settlement-query__head">
+  <section class="settlement-query settlement-page">
+    <header class="settlement-query__head no-print">
       <h1 class="settlement-query__title">对账查询</h1>
     </header>
 
-    <div class="settlement-query__toolbar">
+    <div class="settlement-query__toolbar no-print">
       <div class="settlement-query__filters">
         <el-date-picker
           :model-value="dateRange"
@@ -32,11 +32,11 @@
       </el-button>
     </div>
 
-    <p class="settlement-query__hint">
+    <p class="settlement-query__hint no-print">
       试算单按所选区间实时计算，不产生正式结算记录；电费按日匹配当期电价档案。
     </p>
 
-    <div v-loading="loading" class="settlement-query__body">
+    <div v-loading="loading" class="settlement-query__body settlement-page__body">
       <SettlementSheet v-if="data" :data="data" draft />
       <el-empty
         v-else-if="!loading"

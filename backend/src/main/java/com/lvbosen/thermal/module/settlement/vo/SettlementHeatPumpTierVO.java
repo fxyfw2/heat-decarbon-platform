@@ -24,6 +24,9 @@ public class SettlementHeatPumpTierVO {
     @Schema(description = "水泵用电量（kWh）", example = "224.92")
     private BigDecimal pumpEnergy;
 
-    @Schema(description = "电费（元）", example = "1510.48")
+    @Schema(description = "水泵电费（元），正式单据明细归档使用，版面与热泵电费合并展示", example = "271.00")
+    private BigDecimal pumpFee;
+
+    @Schema(description = "电费（元），热泵与水泵合计", example = "1510.48")
     private BigDecimal fee;
 }

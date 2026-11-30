@@ -9,6 +9,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
@@ -24,10 +26,22 @@ import java.time.LocalDateTime;
 @RequiredArgsConstructor
 public class OperationLogServiceImpl implements OperationLogService {
 
+    private static final int ERROR_MESSAGE_MAX_LENGTH = 500;
+
     private final SysOperationLogMapper sysOperationLogMapper;
 
     @Override
     public void recordSuccess(String module, String action, String detail) {
+        record(module, action, detail, 1, null);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)
+    public void recordFailure(String module, String action, String detail, String errorMessage) {
+        record(module, action, detail, 0, errorMessage);
+    }
+
+    private void record(String module, String action, String detail, int status, String errorMessage) {
         try {
             SysOperationLog operationLog = new SysOperationLog();
             operationLog.setUserId(SecurityUtils.getUserId());
@@ -35,7 +49,8 @@ public class OperationLogServiceImpl implements OperationLogService {
             operationLog.setModule(module);
             operationLog.setAction(action);
             operationLog.setRequestParam(detail);
-            operationLog.setStatus(1);
+            operationLog.setStatus(status);
+            operationLog.setErrorMsg(truncate(errorMessage));
             operationLog.setDurationMs(0L);
             operationLog.setOperateTime(LocalDateTime.now());
             fillRequestInfo(operationLog);
@@ -53,5 +68,14 @@ public class OperationLogServiceImpl implements OperationLogService {
             operationLog.setRequestUri(request.getRequestURI());
             operationLog.setIp(IpUtils.getClientIp(request));
         }
+    }
+
+    private static String truncate(String value) {
+        if (value == null) {
+            return null;
+        }
+        return value.length() > ERROR_MESSAGE_MAX_LENGTH
+                ? value.substring(0, ERROR_MESSAGE_MAX_LENGTH)
+                : value;
     }
 }

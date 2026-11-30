@@ -34,6 +34,7 @@ export const MODULE_META: ModuleMeta[] = [
 const ModulePlaceholder = () => import('@/views/common/ModulePlaceholderView.vue')
 const OverviewView = () => import('@/views/overview/OverviewView.vue')
 const SettlementQueryView = () => import('@/views/settlement/SettlementQueryView.vue')
+const SettlementSettleView = () => import('@/views/settlement/SettlementSettleView.vue')
 const DispatchView = () => import('@/views/strategy/DispatchView.vue')
 const PriceConfigView = () => import('@/views/strategy/PriceConfigView.vue')
 const BoilerPeriodConfigView = () => import('@/views/strategy/BoilerPeriodConfigView.vue')
@@ -63,7 +64,7 @@ export const PAGE_ROUTES: RouteRecordRaw[] = [
   {
     path: 'settlement/settle',
     name: 'settlement-settle',
-    component: ModulePlaceholder,
+    component: SettlementSettleView,
     meta: { title: '对账结算', permission: 'settlement:settle', module: 'settlement', navOrder: 2 }
   },
   {

@@ -6,8 +6,8 @@
 --   1. 依赖 schema.sql 已执行，且仅在空库初始化时使用。
 --   2. 演示账号统一口令为 123456，库内保存 BCrypt 散列。
 --   3. 菜单与按钮权限码是前端路由过滤与服务端接口鉴权的共同依据。
---   4. 本文件当前覆盖认证、通用参数、分时电价、电锅炉运行时段，以及设备、
---      测点、测点历史值、分时能耗聚合、负荷预测、调度策略与 T+1 回看；
+--   4. 本文件当前覆盖认证、通用参数（含结算单邮件收件人）、分时电价、电锅炉运行时段，
+--      以及设备、测点、测点历史值、分时能耗聚合、负荷预测、调度策略与 T+1 回看；
 --      告警、工单、健康、订阅等业务种子由对应功能票追加。
 -- =====================================================================
 
@@ -108,6 +108,7 @@ INSERT INTO sys_param (param_group, param_key, param_value, param_name, unit, va
 VALUES ('emc', 'emc.share.limin', '0.30', '立民分成比例', NULL, 'NUMBER', 'EMC 合同约定，可按合同调整', 0, NOW(), 0, NOW(), 0),
        ('emc', 'emc.share.lvzhixing', '0.70', '绿执行分成比例', NULL, 'NUMBER', '与立民分成比例之和为 1', 0, NOW(), 0, NOW(), 0),
        ('emc', 'emc.project.name', '立柏森（盐城工厂 H 区）热力能源项目', '项目名称', NULL, 'STRING', '结算单抬头', 0, NOW(), 0, NOW(), 0),
+       ('settlement', 'settlement.mail.receivers', 'finance@lvbosen.com,ops@lvbosen.com', '结算单邮件收件人', NULL, 'STRING', '多个邮箱以逗号、分号或空白分隔；演示环境无 SMTP 时发送会记录失败原因', 0, NOW(), 0, NOW(), 0),
        ('carbon', 'carbon.factor.gas', '2.16', '天然气排放因子', 'kgCO2/m3', 'NUMBER', '基准排放计算', 0, NOW(), 0, NOW(), 0),
        ('carbon', 'carbon.factor.grid', '0.5703', '电网排放因子', 'kgCO2/kWh', 'NUMBER', '实际排放计算', 0, NOW(), 0, NOW(), 0),
        ('coal', 'coal.factor.electricity', '0.1229', '电力折标煤系数', 'kgce/kWh', 'NUMBER', '标煤折算', 0, NOW(), 0, NOW(), 0),

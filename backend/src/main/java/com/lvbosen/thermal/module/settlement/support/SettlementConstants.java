@@ -3,6 +3,7 @@ package com.lvbosen.thermal.module.settlement.support;
 import com.lvbosen.thermal.common.accounting.SavingConstants;
 
 import java.math.BigDecimal;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -21,6 +22,14 @@ public final class SettlementConstants {
     public static final String PARAM_SHARE_OWNER = "emc.share.limin";
 
     public static final String PARAM_SHARE_INVESTOR = "emc.share.lvzhixing";
+
+    /**
+     * 正式单据邮件收件人：多个邮箱以逗号、分号或空白分隔，当前直接维护在参数表，
+     * 报表订阅票落地后可迁移到订阅接收人。
+     */
+    public static final String PARAM_MAIL_RECEIVERS = "settlement.mail.receivers";
+
+    public static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
 
     public static final String DEFAULT_PROJECT_NAME = "立柏森（盐城工厂 H 区）热力能源项目";
 

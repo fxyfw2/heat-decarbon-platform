@@ -22,6 +22,9 @@ public class SettlementHeatPumpVO {
     @Schema(description = "五档与总计行")
     private List<SettlementHeatPumpTierVO> rows;
 
+    @Schema(description = "水泵电费合计（元）", example = "1084.00")
+    private BigDecimal pumpFee;
+
     @Schema(description = "节费收益（元）", example = "7713.32")
     private BigDecimal savingIncome;
 

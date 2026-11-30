@@ -1,6 +1,6 @@
 /*
  * 打印样式：结算单等单据页面通过 window.print() 输出。
- * 打印时隐藏导航、页面标题与工具栏，只保留单据版面；屏幕样式不受影响。
+ * 打印时隐藏导航、页面标题、工具栏与历史列表，只保留单据版面；屏幕样式不受影响。
  */
 @media print {
   @page {
@@ -21,9 +21,6 @@
   }
 
   .app-header,
-  .settlement-query__head,
-  .settlement-query__toolbar,
-  .settlement-query__hint,
   .no-print {
     display: none !important;
   }
@@ -36,11 +33,11 @@
     background: #fff !important;
   }
 
-  .settlement-query {
+  .settlement-page {
     display: block !important;
   }
 
-  .settlement-query__body {
+  .settlement-page__body {
     min-height: 0 !important;
   }
 
