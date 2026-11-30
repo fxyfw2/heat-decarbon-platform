@@ -32,6 +32,7 @@ export const MODULE_META: ModuleMeta[] = [
 ]
 
 const ModulePlaceholder = () => import('@/views/common/ModulePlaceholderView.vue')
+const PriceConfigView = () => import('@/views/strategy/PriceConfigView.vue')
 const ForbiddenView = () => import('@/views/error/ForbiddenView.vue')
 const NotFoundView = () => import('@/views/error/NotFoundView.vue')
 
@@ -85,7 +86,7 @@ export const PAGE_ROUTES: RouteRecordRaw[] = [
   {
     path: 'strategy/price',
     name: 'strategy-price',
-    component: ModulePlaceholder,
+    component: PriceConfigView,
     meta: { title: '电价配置', permission: 'strategy:price', module: 'strategy', navOrder: 2 }
   },
   {

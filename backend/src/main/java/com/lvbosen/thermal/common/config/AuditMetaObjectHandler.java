@@ -9,7 +9,8 @@ import java.time.LocalDateTime;
 
 /**
  * 审计字段自动填充：创建人/创建时间/更新人/更新时间。
- * <p>未登录场景（如登录日志写入）统一记为 0。</p>
+ * <p>更新时无条件覆盖更新人与更新时间。若沿用严格填充（仅字段为 null 时填充），
+ * 先查询后更新的实体已带有旧值，会导致更新时间不刷新。</p>
  */
 @Component
 public class AuditMetaObjectHandler implements MetaObjectHandler {
@@ -26,7 +27,7 @@ public class AuditMetaObjectHandler implements MetaObjectHandler {
 
     @Override
     public void updateFill(MetaObject metaObject) {
-        this.strictUpdateFill(metaObject, "updateTime", LocalDateTime.class, LocalDateTime.now());
-        this.strictUpdateFill(metaObject, "updateBy", Long.class, SecurityUtils.getUserId());
+        this.setFieldValByName("updateTime", LocalDateTime.now(), metaObject);
+        this.setFieldValByName("updateBy", SecurityUtils.getUserId(), metaObject);
     }
 }

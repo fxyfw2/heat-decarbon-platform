@@ -4,6 +4,7 @@ import com.lvbosen.thermal.common.api.ErrorCode;
 import com.lvbosen.thermal.common.api.Result;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
@@ -67,6 +68,13 @@ public class GlobalExceptionHandler {
         log.warn("权限校验失败：{}", ex.getMessage());
         return ResponseEntity.status(ErrorCode.FORBIDDEN.getHttpStatus())
                 .body(Result.error(ErrorCode.FORBIDDEN));
+    }
+
+    @ExceptionHandler(DuplicateKeyException.class)
+    public ResponseEntity<Result<Void>> handleDuplicateKey(DuplicateKeyException ex) {
+        log.warn("唯一约束冲突：{}", ex.getMessage());
+        return ResponseEntity.status(ErrorCode.BUSINESS_ERROR.getHttpStatus())
+                .body(Result.error(ErrorCode.BUSINESS_ERROR, "数据已存在，请勿重复提交"));
     }
 
     @ExceptionHandler(Exception.class)
