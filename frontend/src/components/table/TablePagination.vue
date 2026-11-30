@@ -6,7 +6,7 @@
       :page-size="pageSize"
       :page-sizes="pageSizes"
       :total="total"
-      layout="sizes, prev, pager, next"
+      layout="sizes, prev, pager, next, jumper"
       background
       @change="handleChange"
     />

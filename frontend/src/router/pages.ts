@@ -41,6 +41,7 @@ const BoilerPeriodConfigView = () => import('@/views/strategy/BoilerPeriodConfig
 const TimeSharingEnergyView = () => import('@/views/analysis/TimeSharingEnergyView.vue')
 const EnergyByDeviceView = () => import('@/views/analysis/EnergyByDeviceView.vue')
 const RunDataView = () => import('@/views/analysis/RunDataView.vue')
+const AlarmView = () => import('@/views/ops/alarm/AlarmView.vue')
 const ForbiddenView = () => import('@/views/error/ForbiddenView.vue')
 const NotFoundView = () => import('@/views/error/NotFoundView.vue')
 
@@ -106,7 +107,7 @@ export const PAGE_ROUTES: RouteRecordRaw[] = [
   {
     path: 'ops/alarm',
     name: 'ops-alarm',
-    component: ModulePlaceholder,
+    component: AlarmView,
     meta: { title: '告警记录', permission: 'ops:alarm', module: 'ops', navOrder: 1 }
   },
   {

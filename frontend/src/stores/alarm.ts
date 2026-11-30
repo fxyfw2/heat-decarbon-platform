@@ -11,9 +11,6 @@ export const useAlarmStore = defineStore('alarm', () => {
   const loading = ref(false)
 
   async function refreshUnprocessedCount(): Promise<void> {
-    if (loading.value) {
-      return
-    }
     loading.value = true
     try {
       const result = await getUnprocessedAlarmCount()
