@@ -1,4 +1,4 @@
-package com.lvbosen.thermal.module.monitor.overview.dto;
+package com.lvbosen.thermal.common.accounting;
 
 import lombok.Data;
 
@@ -6,10 +6,10 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 /**
- * 总览取数用的日运行行：热泵供热量与两路蒸汽流量。
+ * 核算取数用的日运行行：热泵供热量与三路蒸汽流量。
  */
 @Data
-public class OverviewDailyRunRow {
+public class RunDayRow {
 
     private LocalDate statDate;
 
@@ -18,4 +18,6 @@ public class OverviewDailyRunRow {
     private BigDecimal boilerFlowKg;
 
     private BigDecimal hAreaFlowKg;
+
+    private BigDecimal terminalFlowKg;
 }

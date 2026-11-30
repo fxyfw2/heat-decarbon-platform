@@ -1,4 +1,4 @@
-package com.lvbosen.thermal.module.monitor.overview.dto;
+package com.lvbosen.thermal.common.accounting;
 
 import lombok.Data;
 
@@ -9,7 +9,7 @@ import java.time.LocalDate;
  * 分时电价版本行，用于按日匹配生效价格。
  */
 @Data
-public class OverviewPriceRow {
+public class PriceVersionRow {
 
     private String priceMonth;
 

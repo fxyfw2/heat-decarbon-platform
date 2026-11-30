@@ -1,4 +1,4 @@
-package com.lvbosen.thermal.module.monitor.overview.dto;
+package com.lvbosen.thermal.common.accounting;
 
 import lombok.Data;
 
@@ -6,19 +6,17 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 /**
- * 总览取数用的日能耗行：按日期与设备类型汇总五档电量。
+ * 核算取数用的日能耗行：按日期与设备类型汇总五档电量。
  */
 @Data
-public class OverviewDailyEnergyRow {
+public class EnergyDayRow {
 
     private LocalDate statDate;
 
     /**
-     * 设备类型编码，如 HEAT_PUMP / CIRCULATOR / BOILER。
+     * 设备类型编码：HEAT_PUMP / CIRCULATOR / BOILER。
      */
     private String typeCode;
-
-    private BigDecimal totalEnergy;
 
     private BigDecimal sharpEnergy;
 

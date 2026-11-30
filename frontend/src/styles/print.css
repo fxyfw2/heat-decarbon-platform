@@ -1,0 +1,54 @@
+/*
+ * 打印样式：结算单等单据页面通过 window.print() 输出。
+ * 打印时隐藏导航、页面标题与工具栏，只保留单据版面；屏幕样式不受影响。
+ */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  html,
+  body,
+  #app {
+    height: auto !important;
+    background: #fff !important;
+  }
+
+  body {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .app-header,
+  .settlement-query__head,
+  .settlement-query__toolbar,
+  .settlement-query__hint,
+  .no-print {
+    display: none !important;
+  }
+
+  .app-shell,
+  .app-shell__main {
+    display: block !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+  }
+
+  .settlement-query {
+    display: block !important;
+  }
+
+  .settlement-query__body {
+    min-height: 0 !important;
+  }
+
+  .settlement-sheet__table {
+    page-break-inside: auto;
+  }
+
+  .settlement-sheet tr {
+    page-break-inside: avoid;
+  }
+}
