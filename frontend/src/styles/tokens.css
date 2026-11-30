@@ -1,0 +1,37 @@
+:root {
+  --td-color-primary: #2f6bff;
+  --td-color-primary-dark: #1f4fd6;
+  --td-color-primary-light: #eaf0ff;
+  --td-color-success: #17b26a;
+  --td-color-warning: #f79009;
+  --td-color-danger: #f04438;
+  --td-color-info: #667085;
+
+  --td-color-text: #101828;
+  --td-color-text-secondary: #475467;
+  --td-color-text-tertiary: #98a2b3;
+  --td-color-border: #e4e7ec;
+  --td-color-border-light: #f2f4f7;
+
+  --td-color-bg: #f5f7fa;
+  --td-color-bg-card: #ffffff;
+  --td-color-bg-dark: #0b1220;
+  --td-color-bg-dark-soft: #111c33;
+
+  --td-radius-sm: 6px;
+  --td-radius-md: 10px;
+  --td-radius-lg: 16px;
+
+  --td-shadow-card: 0 8px 24px rgba(16, 24, 40, 0.06);
+  --td-shadow-panel: 0 24px 64px rgba(8, 16, 32, 0.24);
+
+  --td-font-family: 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif;
+
+  --el-color-primary: #2f6bff;
+  --el-color-success: #17b26a;
+  --el-color-warning: #f79009;
+  --el-color-danger: #f04438;
+  --el-color-info: #667085;
+  --el-border-radius-base: 6px;
+  --el-font-family: var(--td-font-family);
+}

@@ -1,0 +1,12 @@
+package com.lvbosen.thermal.module.system.mapper;
+
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.lvbosen.thermal.module.system.entity.SysLoginLog;
+import org.apache.ibatis.annotations.Mapper;
+
+/**
+ * 登录日志数据访问。
+ */
+@Mapper
+public interface SysLoginLogMapper extends BaseMapper<SysLoginLog> {
+}

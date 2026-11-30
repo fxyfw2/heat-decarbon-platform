@@ -26,10 +26,15 @@ target/
 .env
 .env.*
 !.env.example
+!frontend/.env.development
+!frontend/.env.production
 *.pem
 *.key
 *.p12
 *.jks
+
+# ---- 本地语义索引 ----
+.codegraph/
 
 # ---- 日志与临时文件 ----
 *.log

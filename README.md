@@ -1,0 +1,145 @@
+# 工业热力脱碳数智化控制软件 V1.0
+
+面向工厂蒸汽/高温热水供热系统的运行监视、优化调度、节能收益结算与设备运维一体化平台。本项目为软件著作权登记配套工程，需求基线来自 `docs/requirements/软件设计文档.md`，界面基线来自 `docs/requirements/screenshots/` 下的 14 张原型图。
+
+## 目录结构
+
+```
+.
+├── backend/                 # Spring Boot 后端服务
+│   ├── pom.xml
+│   └── src/main/
+│       ├── java/com/lvbosen/thermal/
+│       │   ├── common/      # 统一响应、异常、安全、配置、工具
+│       │   └── module/      # 按业务模块组织的 controller/service/mapper/entity
+│       └── resources/application.yml
+├── frontend/                # Vue 3 + TypeScript 前端工程
+│   ├── package.json
+│   ├── vite.config.ts
+│   └── src/
+│       ├── api/             # 接口封装与 Axios 拦截器
+│       ├── components/      # 公共组件
+│       ├── config/          # 应用常量
+│       ├── router/          # 静态路由与守卫
+│       ├── stores/          # Pinia 状态
+│       ├── styles/          # 设计令牌与全局样式
+│       ├── types/           # 接口与领域类型
+│       ├── utils/           # 令牌存取等工具
+│       └── views/           # 页面
+├── db/
+│   ├── schema.sql           # 39 张表 DDL
+│   └── data.sql             # 角色、权限、演示账号与通用参数
+├── docs/
+│   ├── adr/                 # 架构决策记录
+│   ├── agents/              # 工程技能配置
+│   ├── requirements/        # 甲方设计文档与原型图
+│   └── specs/               # 实施规格
+├── GLOSSARY.md              # 领域术语与文档冲突裁决
+└── README.md
+```
+
+## 技术栈
+
+| 层次 | 选型 |
+| --- | --- |
+| 前端 | Vue 3.4、TypeScript 5.6、Vite 5、Element Plus 2.8、Pinia、Vue Router、Axios、ECharts、Three.js、dayjs |
+| 后端 | JDK 17、Spring Boot 3.2.5、Spring Security 6、MyBatis-Plus 3.5.7、JJWT 0.12.5、springdoc 2.5.0、EasyExcel 3.3.4、JavaMail |
+| 数据库 | MySQL 8.0（单库 `thermal_decarbon`，utf8mb4） |
+
+## 快速启动
+
+### 1. 初始化数据库
+
+```bash
+mysql -uroot -p < db/schema.sql
+mysql -uroot -p < db/data.sql
+```
+
+数据库连接与端口集中在 `backend/src/main/resources/application.yml`，默认 `localhost:3306/thermal_decarbon`，账号 `root/root`。可通过环境变量 `DB_USERNAME`、`DB_PASSWORD` 覆盖。
+
+### 2. 启动后端
+
+```bash
+cd backend
+mvn spring-boot:run
+```
+
+默认端口 `8080`，接口前缀 `/api/v1`，OpenAPI 文档位于 `http://localhost:8080/swagger-ui.html`。
+
+### 3. 启动前端
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+默认端口 `5173`，`/api` 由 Vite 代理至 `http://localhost:8080`。
+
+## 演示账号
+
+| 账号 | 口令 | 角色 | 说明 |
+| --- | --- | --- | --- |
+| `admin` | `123456` | 系统管理员 | 全部菜单与操作权限 |
+| `zhizhang` | `123456` | 运行值长 | 运行、调度、告警与工单处置 |
+| `yunwei` | `123456` | 运维工程师 | 告警、工单与设备健康 |
+| `guest` | `123456` | 访客 | 只读查看运行与能效数据 |
+
+口令在库内以 BCrypt（cost=10）散列保存。演示账号仅用于软著审查与本地演示，生产部署必须删除或修改口令。
+
+## 已实现接口（第一批）
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| POST | `/api/v1/auth/login` | 登录，返回令牌、有效期、用户信息与权限码 |
+| POST | `/api/v1/auth/logout` | 注销令牌，加入 jti 黑名单 |
+| GET | `/api/v1/auth/info` | 获取当前用户信息与权限码 |
+| GET | `/api/v1/health` | 健康检查，无需认证 |
+
+统一响应结构为 `{ code, message, data }`，`code = 0` 表示成功，`data` 始终输出（无数据时为 `null`）；分页体为 `{ pageNum, pageSize, total, records }`。认证失败、账号停用、令牌过期分别返回 `40104`、`40105`、`40103`。
+
+`/api/v1/health` 为部署探活补充接口，不在设计文档 §6 的认证分组内。
+
+## 实现说明与偏差
+
+1. **持久化单库化**：设计文档写明 MySQL + 时序数据库 + Redis + MinIO，本项目按 ADR-0001 收敛为 MySQL 单库；实时值缓存后续用进程内缓存替代，附件与报表使用本地目录。
+2. **3D 组态简化**：按 ADR-0002 使用 Three.js 正交等距场景 + 基础几何体，不做原型图级建模，视觉保真度低于原型图。
+3. **登出黑名单为进程内存储**：重启后黑名单清空，仍在有效期内的旧令牌会重新可用；且仅适用于单实例部署，多实例需改为共享存储。这是无状态 JWT 的单机简化取舍。
+4. **未做运行验证**：按项目规则，本仓库不安装依赖、不建库、不启动、不做联调；依赖版本组合未经过构建验证。
+5. **设计文档冻结**：不修改甲方《软件设计文档》，实现与文档的偏差记录在本节与 ADR 中；文档与原型图的冲突裁决见 `GLOSSARY.md`。
+6. **表结构先行**：39 张表在本批一次性落地，但非认证表尚无实体、Mapper 与接口，由后续功能票逐张接线。这样可以避免每票重复改 DDL。
+7. **Swagger/OpenAPI 公开**：开发环境放行 `/v3/api-docs/**` 与 `/swagger-ui/**`，方便静态审查；生产部署应通过网关或配置关闭。
+8. **JWT 默认密钥**：`application.yml` 中的默认值仅供本地演示，生产必须通过 `JWT_SECRET` 覆盖为随机强密钥。
+9. **根路径为临时验证页**：`/` 当前是登录验证占位页，不是最终首页；02 票接入导航壳后改为进入运行总览 `/overview`。
+10. **业务种子分批**：`db/data.sql` 当前只覆盖角色、权限、演示账号与通用参数；设备、测点、电价、告警、工单、健康、订阅等种子由对应功能票追加。
+
+## 静态自检清单
+
+- 页面字段 ↔ 接口字段 ↔ 表字段三方对齐；
+- 领域枚举与 `GLOSSARY.md` 的裁决一致（工单状态与来源、告警用词、GH 区口径）；角色码、告警状态、时段档位以 `db/data.sql` 与代码枚举为准；
+- 路由可达性与角色过滤；
+- 后端分层依赖方向（Controller → Service → Mapper，Entity 不出现在接口出入参）；
+- 前端 `vue-tsc --noEmit`、后端 `mvn -q -DskipTests compile`（需在具备依赖的环境中执行）。
+
+## 交付进度
+
+- [x] 01 全栈骨架与登录鉴权（issue #2）
+- [ ] 02 导航壳、角色菜单与实时通道
+- [ ] 03 电价配置
+- [ ] 04 电锅炉运行时段配置
+- [ ] 05 分时能耗
+- [ ] 06 能耗数据
+- [ ] 07 运行数据
+- [ ] 08 运行总览
+- [ ] 09 3D 组态场景
+- [ ] 10 优化调度
+- [ ] 11 调度策略下发与 T+1 回看
+- [ ] 12 对账查询
+- [ ] 13 对账结算
+- [ ] 14 告警记录
+- [ ] 15 维保工单
+- [ ] 16 工单流转与附件
+- [ ] 17 设备健康
+- [ ] 18 能效碳排
+- [ ] 19 报表订阅
+- [ ] 20 软著材料
