@@ -1,0 +1,53 @@
+# ---- 依赖与构建产物 ----
+node_modules/
+dist/
+build/
+out/
+.next/
+.nuxt/
+coverage/
+*.tsbuildinfo
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ---- Java / Maven ----
+target/
+*.class
+
+# ---- 环境与密钥（严禁入库）----
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+
+# ---- 日志与临时文件 ----
+*.log
+logs/
+tmp/
+temp/
+*.tmp
+*.bak
+*.swp
+
+# ---- 编辑器与 IDE ----
+.idea/
+.vscode/
+*.iml
+*.suo
+*.user
+
+# ---- 操作系统 ----
+.DS_Store
+Thumbs.db
+desktop.ini

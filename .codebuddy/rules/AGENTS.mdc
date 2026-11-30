@@ -1,0 +1,10 @@
+---
+description: 
+alwaysApply: true
+enabled: true
+updatedAt: 2026-11-30T13:14:36.801+08:00
+provider: 
+---
+
+1、本项目为“应付交差性质的文档性项目”，即：只用提供代码文档即可，对方 review 时，最多通过 AI 做静态代码 review，绝不会运行代码项目，更不会做任何的运行时 review，所以你也仅做静态代码检测即可。
+2、本项目开发全部在本机完成，因本项目的“应付交差性质”，故无需实际的使用 mysql、docker 等等进行实际部署、联调。
