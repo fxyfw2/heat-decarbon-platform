@@ -50,6 +50,18 @@ public class ElectricityPriceServiceImpl implements ElectricityPriceService {
     }
 
     @Override
+    public ElectricityPriceVO findEffective(LocalDate date) {
+        CfgElectricityPrice entity = electricityPriceMapper.selectOne(
+                Wrappers.<CfgElectricityPrice>lambdaQuery()
+                        .eq(CfgElectricityPrice::getPriceMonth, YearMonth.from(date).toString())
+                        .eq(CfgElectricityPrice::getStatus, 1)
+                        .le(CfgElectricityPrice::getEffectiveDate, date)
+                        .orderByDesc(CfgElectricityPrice::getEffectiveDate)
+                        .last("LIMIT 1"));
+        return entity == null ? null : electricityPriceConverter.toVO(entity);
+    }
+
+    @Override
     @Transactional(rollbackFor = Exception.class)
     public ElectricityPriceVO create(ElectricityPriceSaveRequest request) {
         YearMonth month = YearMonth.parse(request.getPriceMonth());

@@ -33,6 +33,7 @@ export const MODULE_META: ModuleMeta[] = [
 
 const ModulePlaceholder = () => import('@/views/common/ModulePlaceholderView.vue')
 const OverviewView = () => import('@/views/overview/OverviewView.vue')
+const DispatchView = () => import('@/views/strategy/DispatchView.vue')
 const PriceConfigView = () => import('@/views/strategy/PriceConfigView.vue')
 const BoilerPeriodConfigView = () => import('@/views/strategy/BoilerPeriodConfigView.vue')
 const TimeSharingEnergyView = () => import('@/views/analysis/TimeSharingEnergyView.vue')
@@ -85,7 +86,7 @@ export const PAGE_ROUTES: RouteRecordRaw[] = [
   {
     path: 'strategy/dispatch',
     name: 'strategy-dispatch',
-    component: ModulePlaceholder,
+    component: DispatchView,
     meta: { title: '优化调度', permission: 'strategy:dispatch', module: 'strategy', navOrder: 1 }
   },
   {

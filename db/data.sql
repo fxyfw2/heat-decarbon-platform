@@ -122,6 +122,9 @@ VALUES ('emc', 'emc.share.limin', '0.30', '立民分成比例', NULL, 'NUMBER', 
        ('pipe', 'pipe.loss.before', '0.12', '改造前管网损耗比例', NULL, 'NUMBER', '管网节费计算', 0, NOW(), 0, NOW(), 0),
        ('pipe', 'pipe.loss.after', '0.07', '改造后管网损耗比例', NULL, 'NUMBER', '管网节费计算', 0, NOW(), 0, NOW(), 0),
        ('dispatch', 'dispatch.storage.capacity', '1200.00', '蓄热水罐容量', 'GJ', 'NUMBER', '调度约束', 0, NOW(), 0, NOW(), 0),
+       ('dispatch', 'dispatch.storage.efficiency', '0.95', '蓄热罐蓄放热效率', NULL, 'NUMBER', '优化调度节费测算', 0, NOW(), 0, NOW(), 0),
+       ('dispatch', 'dispatch.heatpump.cop', '4.20', '热泵估算能效比', NULL, 'NUMBER', '优化调度节费测算', 0, NOW(), 0, NOW(), 0),
+       ('dispatch', 'dispatch.steam.enthalpy', '2.80', '蒸汽焓值折算', 'GJ/t', 'NUMBER', '负荷预测与实测负荷口径', 0, NOW(), 0, NOW(), 0),
        ('forecast', 'forecast.deviation.threshold', '0.10', '回看偏差率阈值', NULL, 'NUMBER', '低于阈值判定模型可信', 0, NOW(), 0, NOW(), 0),
        ('health', 'health.low.score.threshold', '70.00', '健康低分阈值', '分', 'NUMBER', '低于阈值生成预警', 0, NOW(), 0, NOW(), 0),
        ('report', 'report.retry.times', '2', '报表发送重试次数', '次', 'NUMBER', '发送失败自动重试', 0, NOW(), 0, NOW(), 0),
@@ -327,7 +330,7 @@ VALUES (15, 85.2000, '2026-11-30 23:00:00', 1, 0, NOW(), 0, NOW(), 0),
        (17, 0.7100, '2026-11-30 23:00:00', 1, 0, NOW(), 0, NOW(), 0),
        (18, 1335.0000, '2026-11-30 23:00:00', 1, 0, NOW(), 0, NOW(), 0),
        (19, 64.9000, '2026-11-30 23:00:00', 1, 0, NOW(), 0, NOW(), 0),
-       (20, 62.5000, '2026-11-30 23:00:00', 1, 0, NOW(), 0, NOW(), 0),
+       (20, 79.0000, '2026-11-30 23:00:00', 1, 0, NOW(), 0, NOW(), 0),
        (21, 86.7000, '2026-11-30 23:00:00', 1, 0, NOW(), 0, NOW(), 0),
        (22, 55.6000, '2026-11-30 23:00:00', 1, 0, NOW(), 0, NOW(), 0),
        (23, 68.3000, '2026-11-30 23:00:00', 1, 0, NOW(), 0, NOW(), 0),
@@ -507,6 +510,50 @@ FROM stat_run_data t
 WHERE t.deleted = 0
   AND t.granularity = 'DAY'
 GROUP BY DATE_FORMAT(t.stat_time, '%Y-%m');
+
+-- ---------------------------------------------------------------------
+-- 负荷预测：按“最近 28 天同星期小时均值 + 季节系数 + 生产日历系数”生成 96 点曲线
+-- 负荷口径与运行侧一致：热泵供热量 +（G 区 + H 区蒸汽流量）× 2.8 GJ/t，再按 3.6 GJ/MWh 折算 MW。
+-- 种子回填 2026-11-30 与 2026-12-01 两天，保证首屏与次日曲线有数据；
+-- 定时任务每日 06:00 生成次日预测并按日期整份替换，重复执行不会产生重复行。
+-- ---------------------------------------------------------------------
+INSERT INTO biz_load_forecast (forecast_date, forecast_time, load_mw, temperature, source, model_version, create_by, create_time, update_by, update_time, deleted)
+WITH RECURSIVE slot_seq (n) AS (
+    SELECT 0
+    UNION ALL
+    SELECT n + 1 FROM slot_seq WHERE n < 95
+),
+target_date (forecast_date, temp_factor, calendar_factor) AS (
+    SELECT CAST('2026-11-30' AS DATE), 1.05, 1.00
+    UNION ALL
+    SELECT CAST('2026-12-01' AS DATE), 1.05, 1.00
+),
+history AS (
+    SELECT DATE(stat_time) AS stat_date,
+           HOUR(stat_time) AS stat_hour,
+           (heat_supply_gj + (g_area_flow_kg + h_area_flow_kg) / 1000 * 2.8) / 3.6 AS load_mw
+    FROM stat_run_data
+    WHERE deleted = 0
+      AND granularity = 'HOUR'
+      AND stat_time >= '2026-11-02 00:00:00'
+      AND stat_time < '2026-12-01 00:00:00'
+)
+SELECT t.forecast_date,
+       DATE_ADD(t.forecast_date, INTERVAL (s.n * 15) MINUTE),
+       ROUND(AVG(h.load_mw) * t.temp_factor * t.calendar_factor, 3),
+       NULL,
+       'MODEL',
+       'RULE-28D-V1',
+       0, NOW(), 0, NOW(), 0
+FROM target_date t
+CROSS JOIN slot_seq s
+INNER JOIN history h
+        ON h.stat_hour = FLOOR(s.n / 4)
+       AND WEEKDAY(h.stat_date) = WEEKDAY(t.forecast_date)
+       AND h.stat_date >= DATE_SUB(t.forecast_date, INTERVAL 28 DAY)
+       AND h.stat_date < t.forecast_date
+GROUP BY t.forecast_date, t.temp_factor, t.calendar_factor, s.n
+ORDER BY t.forecast_date, s.n;
 
 -- ---------------------------------------------------------------------
 -- 行业能效基准：运行总览能效监测的对照值；2026 年口径，能效碳排票可继续追加
