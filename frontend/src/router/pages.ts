@@ -32,6 +32,7 @@ export const MODULE_META: ModuleMeta[] = [
 ]
 
 const ModulePlaceholder = () => import('@/views/common/ModulePlaceholderView.vue')
+const OverviewView = () => import('@/views/overview/OverviewView.vue')
 const PriceConfigView = () => import('@/views/strategy/PriceConfigView.vue')
 const BoilerPeriodConfigView = () => import('@/views/strategy/BoilerPeriodConfigView.vue')
 const TimeSharingEnergyView = () => import('@/views/analysis/TimeSharingEnergyView.vue')
@@ -48,7 +49,7 @@ export const PAGE_ROUTES: RouteRecordRaw[] = [
   {
     path: 'overview',
     name: 'overview',
-    component: ModulePlaceholder,
+    component: OverviewView,
     meta: { title: '运行总览', permission: 'monitor:view', module: 'overview', navOrder: 1 }
   },
   {

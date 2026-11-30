@@ -50,6 +50,21 @@ export const useAppStore = defineStore('app', () => {
     realtimeStatus.value = 'idle'
   }
 
+  /**
+   * 应用一份模式状态快照。
+   * <p>实时推送与页面首次加载、模式切换接口共用，避免三处各写一遍字段赋值。
+   * 时间戳只有实时推送携带，接口响应不覆盖已有更新时间。</p>
+   */
+  function applyModeState(payload: ModeStatePayload, timestamp?: string): void {
+    runMode.value = payload.runMode
+    adjustMode.value = payload.adjustMode
+    runModeLabelFromServer.value = typeof payload.runModeLabel === 'string' ? payload.runModeLabel : ''
+    adjustModeLabelFromServer.value = typeof payload.adjustModeLabel === 'string' ? payload.adjustModeLabel : ''
+    if (timestamp) {
+      updatedAt.value = timestamp
+    }
+  }
+
   function handleRealtimeMessage(message: RealtimeMessage<unknown>): void {
     if (message.type !== REALTIME_TYPE_MODE_STATE) {
       return
@@ -58,11 +73,7 @@ export const useAppStore = defineStore('app', () => {
     if (!payload || typeof payload.runMode !== 'string' || typeof payload.adjustMode !== 'string') {
       return
     }
-    runMode.value = payload.runMode as RunModeCode
-    adjustMode.value = payload.adjustMode as AdjustModeCode
-    runModeLabelFromServer.value = typeof payload.runModeLabel === 'string' ? payload.runModeLabel : ''
-    adjustModeLabelFromServer.value = typeof payload.adjustModeLabel === 'string' ? payload.adjustModeLabel : ''
-    updatedAt.value = message.timestamp
+    applyModeState(payload as ModeStatePayload, message.timestamp)
   }
 
   return {
@@ -74,6 +85,7 @@ export const useAppStore = defineStore('app', () => {
     adjustModeLabel,
     realtimeConnected,
     connectRealtime,
-    disconnectRealtime
+    disconnectRealtime,
+    applyModeState
   }
 })

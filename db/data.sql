@@ -112,6 +112,8 @@ VALUES ('emc', 'emc.share.limin', '0.30', '立民分成比例', NULL, 'NUMBER', 
        ('carbon', 'carbon.factor.grid', '0.5703', '电网排放因子', 'kgCO2/kWh', 'NUMBER', '实际排放计算', 0, NOW(), 0, NOW(), 0),
        ('coal', 'coal.factor.electricity', '0.1229', '电力折标煤系数', 'kgce/kWh', 'NUMBER', '标煤折算', 0, NOW(), 0, NOW(), 0),
        ('coal', 'coal.factor.gas', '1.33', '天然气折标煤系数', 'kgce/m3', 'NUMBER', '标煤折算', 0, NOW(), 0, NOW(), 0),
+       ('efficiency', 'efficiency.scop.baseline', '0.78', '改造前系统能效基准', NULL, 'NUMBER', '运行总览 SCOP 未改进对照值', 0, NOW(), 0, NOW(), 0),
+       ('gas', 'gas.heat.value', '0.03898', '天然气低位热值', 'GJ/m3', 'NUMBER', '热泵基准燃气折算，按 1.33 kgce/m3 × 29.3076 MJ/kgce 取整', 0, NOW(), 0, NOW(), 0),
        ('boiler', 'boiler.gas.coefficient.winter', '78.00', '冬季电锅炉折算天然气系数', 'm3/t', 'NUMBER', '电锅炉节费计算', 0, NOW(), 0, NOW(), 0),
        ('boiler', 'boiler.gas.coefficient.nonwinter', '72.00', '非冬季电锅炉折算天然气系数', 'm3/t', 'NUMBER', '电锅炉节费计算', 0, NOW(), 0, NOW(), 0),
        ('price', 'price.gas', '3.45', '燃气单价', '元/m3', 'NUMBER', '电锅炉节费计算', 0, NOW(), 0, NOW(), 0),
@@ -211,12 +213,12 @@ SELECT p.id,
                 WHEN 'METER.HP001.KWH' THEN 92.00
                 WHEN 'METER.EB001.KWH' THEN 118.00
                 WHEN 'METER.EB001AUX.KWH' THEN 16.00
-                WHEN 'METER.CP61.KWH' THEN 21.00
-                WHEN 'METER.CP62.KWH' THEN 21.00
-                WHEN 'METER.CP31.KWH' THEN 14.00
-                WHEN 'METER.CP32.KWH' THEN 14.00
-                WHEN 'METER.CP41.KWH' THEN 10.00
-                WHEN 'METER.CP42.KWH' THEN 10.00
+                WHEN 'METER.CP61.KWH' THEN 4.00
+                WHEN 'METER.CP62.KWH' THEN 4.00
+                WHEN 'METER.CP31.KWH' THEN 2.50
+                WHEN 'METER.CP32.KWH' THEN 2.50
+                WHEN 'METER.CP41.KWH' THEN 2.00
+                WHEN 'METER.CP42.KWH' THEN 2.00
                 ELSE 0
             END)
            * (CASE
@@ -237,7 +239,7 @@ WHERE p.point_type = 'ENERGY'
 
 -- ---------------------------------------------------------------------
 -- 测点历史值：运行数据的热量与四路蒸汽流量，与电量同区间逐小时归档
--- 热泵热量按电表电量 × 3.3 的能效比折算为 GJ；流量按小时负荷曲线生成 kg
+-- 热泵热量按电表电量 × 4.2 的能效比折算为 GJ；流量按小时负荷曲线生成 kg
 -- ---------------------------------------------------------------------
 INSERT INTO ts_point_value (point_id, ts, point_value, quality, create_by, create_time, update_by, update_time, deleted)
 WITH RECURSIVE day_seq (n) AS (
@@ -254,7 +256,7 @@ SELECT p.id,
        DATE_ADD(DATE_ADD('2026-08-01 00:00:00', INTERVAL d.n DAY), INTERVAL h.h HOUR),
        ROUND(
            (CASE p.point_code
-                WHEN 'HEAT.HP001.GJ' THEN 92.00 * 3.30 * 0.0036
+                WHEN 'HEAT.HP001.GJ' THEN 92.00 * 4.20 * 0.0036
                 WHEN 'FLOW.G.001' THEN 2950.00
                 WHEN 'FLOW.H.001' THEN 3575.00
                 WHEN 'FLOW.EB001.001' THEN 950.00
@@ -454,3 +456,19 @@ FROM stat_run_data t
 WHERE t.deleted = 0
   AND t.granularity = 'DAY'
 GROUP BY DATE_FORMAT(t.stat_time, '%Y-%m');
+
+-- ---------------------------------------------------------------------
+-- 行业能效基准：运行总览能效监测的对照值；2026 年口径，能效碳排票可继续追加
+-- ---------------------------------------------------------------------
+INSERT INTO cfg_industry_benchmark (benchmark_year, metric_code, metric_name, unit, industry_avg, industry_advanced, target_value, remark, create_by, create_time, update_by, update_time, deleted)
+VALUES (2026, 'SYSTEM_COP', '系统综合能效', NULL, 3.1000, 4.2000, 3.6600, '运行总览 SCOP 对照', 0, NOW(), 0, NOW(), 0),
+       (2026, 'HEAT_PUMP_COP', '热泵机组 COP', NULL, 3.6000, 4.6000, 4.2000, '运行总览热泵 COP 对照', 0, NOW(), 0, NOW(), 0),
+       (2026, 'BOILER_EFFICIENCY', '电锅炉效率', NULL, 0.6500, 0.7500, 0.6930, '运行总览电锅炉效率对照', 0, NOW(), 0, NOW(), 0);
+
+-- ---------------------------------------------------------------------
+-- 运行总览能效监测：关键机组最新一次健康评估的当前效率
+-- 其余设备的评估行由设备健康票补齐；总览只取热泵主机与电锅炉主机
+-- ---------------------------------------------------------------------
+INSERT INTO ops_device_health (device_id, assess_date, health_score, efficiency_current, efficiency_rated, running_hours, start_stop_count, vibration, current_value, remaining_life_years, suggestion, low_score_warning, assess_detail, create_by, create_time, update_by, update_time, deleted)
+VALUES (7, '2026-11-30', 84.60, 0.6930, 0.7500, 18240.00, 286, 2.1000, 46.20, 12.80, '效率略低于额定值，建议检查电极与给水系统', 0, NULL, 0, NOW(), 0, NOW(), 0),
+       (8, '2026-11-30', 88.20, 4.4000, 4.6000, 19480.00, 198, 1.8000, 32.50, 13.20, 'COP 处于正常区间，建议按季度检查换热器', 0, NULL, 0, NOW(), 0, NOW(), 0);
