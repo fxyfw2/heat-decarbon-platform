@@ -33,6 +33,7 @@ export const MODULE_META: ModuleMeta[] = [
 
 const ModulePlaceholder = () => import('@/views/common/ModulePlaceholderView.vue')
 const PriceConfigView = () => import('@/views/strategy/PriceConfigView.vue')
+const BoilerPeriodConfigView = () => import('@/views/strategy/BoilerPeriodConfigView.vue')
 const ForbiddenView = () => import('@/views/error/ForbiddenView.vue')
 const NotFoundView = () => import('@/views/error/NotFoundView.vue')
 
@@ -92,7 +93,7 @@ export const PAGE_ROUTES: RouteRecordRaw[] = [
   {
     path: 'strategy/boiler',
     name: 'strategy-boiler',
-    component: ModulePlaceholder,
+    component: BoilerPeriodConfigView,
     meta: { title: '电锅炉运行配置', permission: 'strategy:boiler', module: 'strategy', navOrder: 3 }
   },
   {
