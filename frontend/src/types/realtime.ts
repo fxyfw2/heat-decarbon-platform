@@ -14,6 +14,11 @@ export type AdjustModeCode = 'ECONOMY' | 'CARBON'
 export const REALTIME_TYPE_MODE_STATE = 'MODE_STATE'
 
 /**
+ * 3D 组态遥测消息类型，与后端 RealtimeMessage.TYPE_DEVICE_TELEMETRY 一致。
+ */
+export const REALTIME_TYPE_DEVICE_TELEMETRY = 'DEVICE_TELEMETRY'
+
+/**
  * 实时通道消息信封，与后端 RealtimeMessage 对应。
  */
 export interface RealtimeMessage<T> {

@@ -19,7 +19,7 @@ const STALE_TIMEOUT_MS = 20000
 
 /**
  * 实时通道客户端：负责连接、断线重连与假死检测。
- * <p>服务端每 5 秒推送一次运行模式状态，消息本身就是心跳；看门狗在连续 20 秒无消息时重连。</p>
+ * <p>服务端每 5 秒推送运行模式状态与 3D 组态遥测，消息本身就是心跳；看门狗在连续 20 秒无消息时重连。</p>
  */
 export class RealtimeClient {
   private socket: WebSocket | null = null

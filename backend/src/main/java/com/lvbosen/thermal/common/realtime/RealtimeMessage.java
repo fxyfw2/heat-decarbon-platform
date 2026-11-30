@@ -18,6 +18,11 @@ public class RealtimeMessage<T> {
      */
     public static final String TYPE_MODE_STATE = "MODE_STATE";
 
+    /**
+     * 3D 组态遥测推送：设备运行状态与测点最新值。
+     */
+    public static final String TYPE_DEVICE_TELEMETRY = "DEVICE_TELEMETRY";
+
     private final String type;
 
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")

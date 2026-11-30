@@ -8,6 +8,11 @@ server:
 spring:
   application:
     name: thermal-decarbon-platform
+  task:
+    scheduling:
+      pool:
+        # 实时推送与聚合任务分线程执行，避免数据库慢查询阻塞模式状态心跳。
+        size: 4
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://localhost:3306/thermal_decarbon?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false&rewriteBatchedStatements=true
@@ -64,7 +69,7 @@ thermal:
     secret: ${JWT_SECRET:thermal-decarbon-platform-jwt-secret-2026-0a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p}
     expire-hours: 8
   realtime:
-    # 服务端按该间隔推送运行模式状态；前端按消息间隔判定连接假死并重连。
+    # 服务端按该间隔推送运行模式状态与 3D 组态遥测；前端按消息间隔判定连接假死并重连。
     push-interval-ms: 5000
     # 握手来源白名单，令牌仍由握手拦截器逐次校验；生产可收紧为实际访问域名。
     allowed-origin-patterns: "*"

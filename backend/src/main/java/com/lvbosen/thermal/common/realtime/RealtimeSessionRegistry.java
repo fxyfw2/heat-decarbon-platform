@@ -93,7 +93,8 @@ public class RealtimeSessionRegistry {
         }
         try {
             session.sendMessage(new TextMessage(payload));
-        } catch (IOException ex) {
+        } catch (IOException | RuntimeException ex) {
+            // 发送超时或缓冲区超限以运行时异常抛出，单个会话失败不能中断整轮广播。
             log.warn("实时消息发送失败，移除会话：sessionId={}, reason={}", session.getId(), ex.getMessage());
             sessions.remove(session.getId());
         }
