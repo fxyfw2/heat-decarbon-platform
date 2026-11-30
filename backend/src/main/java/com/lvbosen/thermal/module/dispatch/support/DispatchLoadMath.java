@@ -25,14 +25,22 @@ public final class DispatchLoadMath {
     }
 
     /**
-     * 小时运行行折算为平均热负荷（MW）。
+     * 小时运行行折算为热量（GJ）：热泵供热量 +（G 区 + H 区蒸汽流量）× 蒸汽焓值。
+     * <p>回看与预测共用该口径，避免同一份运行数据出现两套热量。</p>
      */
-    public static BigDecimal hourlyLoadMw(DispatchRunRow row, BigDecimal steamEnthalpy) {
+    public static BigDecimal hourlyHeatGj(DispatchRunRow row, BigDecimal steamEnthalpy) {
         BigDecimal steamT = DispatchMath.nvl(row.getGAreaFlowKg())
                 .add(DispatchMath.nvl(row.getHAreaFlowKg()))
                 .divide(THOUSAND, CALC_SCALE, RoundingMode.HALF_UP);
-        BigDecimal heatGj = DispatchMath.nvl(row.getHeatSupplyGj()).add(steamT.multiply(steamEnthalpy));
-        return heatGj.divide(GJ_PER_MWH, CALC_SCALE, RoundingMode.HALF_UP);
+        return DispatchMath.nvl(row.getHeatSupplyGj()).add(steamT.multiply(steamEnthalpy));
+    }
+
+    /**
+     * 小时运行行折算为平均热负荷（MW）。
+     */
+    public static BigDecimal hourlyLoadMw(DispatchRunRow row, BigDecimal steamEnthalpy) {
+        return hourlyHeatGj(row, steamEnthalpy)
+                .divide(GJ_PER_MWH, CALC_SCALE, RoundingMode.HALF_UP);
     }
 
     /**

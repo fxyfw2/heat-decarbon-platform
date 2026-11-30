@@ -7,8 +7,8 @@
 --   2. 演示账号统一口令为 123456，库内保存 BCrypt 散列。
 --   3. 菜单与按钮权限码是前端路由过滤与服务端接口鉴权的共同依据。
 --   4. 本文件当前覆盖认证、通用参数、分时电价、电锅炉运行时段，以及设备、
---      测点、测点历史值与分时能耗聚合；告警、工单、健康、订阅等业务种子
---      由对应功能票追加。
+--      测点、测点历史值、分时能耗聚合、负荷预测、调度策略与 T+1 回看；
+--      告警、工单、健康、订阅等业务种子由对应功能票追加。
 -- =====================================================================
 
 SET NAMES utf8mb4;
@@ -124,6 +124,7 @@ VALUES ('emc', 'emc.share.limin', '0.30', '立民分成比例', NULL, 'NUMBER', 
        ('dispatch', 'dispatch.storage.capacity', '1200.00', '蓄热水罐容量', 'GJ', 'NUMBER', '调度约束', 0, NOW(), 0, NOW(), 0),
        ('dispatch', 'dispatch.storage.efficiency', '0.95', '蓄热罐蓄放热效率', NULL, 'NUMBER', '优化调度节费测算', 0, NOW(), 0, NOW(), 0),
        ('dispatch', 'dispatch.heatpump.cop', '4.20', '热泵估算能效比', NULL, 'NUMBER', '优化调度节费测算', 0, NOW(), 0, NOW(), 0),
+       ('dispatch', 'dispatch.boiler.efficiency', '0.95', '电锅炉电热效率', NULL, 'NUMBER', '热泵优先策略的替代电量差测算', 0, NOW(), 0, NOW(), 0),
        ('dispatch', 'dispatch.steam.enthalpy', '2.80', '蒸汽焓值折算', 'GJ/t', 'NUMBER', '负荷预测与实测负荷口径', 0, NOW(), 0, NOW(), 0),
        ('forecast', 'forecast.deviation.threshold', '0.10', '回看偏差率阈值', NULL, 'NUMBER', '低于阈值判定模型可信', 0, NOW(), 0, NOW(), 0),
        ('health', 'health.low.score.threshold', '70.00', '健康低分阈值', '分', 'NUMBER', '低于阈值生成预警', 0, NOW(), 0, NOW(), 0),
@@ -514,8 +515,8 @@ GROUP BY DATE_FORMAT(t.stat_time, '%Y-%m');
 -- ---------------------------------------------------------------------
 -- 负荷预测：按“最近 28 天同星期小时均值 + 季节系数 + 生产日历系数”生成 96 点曲线
 -- 负荷口径与运行侧一致：热泵供热量 +（G 区 + H 区蒸汽流量）× 2.8 GJ/t，再按 3.6 GJ/MWh 折算 MW。
--- 种子回填 2026-11-30 与 2026-12-01 两天，保证首屏与次日曲线有数据；
--- 定时任务每日 06:00 生成次日预测并按日期整份替换，重复执行不会产生重复行。
+-- 种子回填 2026-11-29、2026-11-30 与 2026-12-01 三天：11-29 供次日 T+1 回看，
+-- 11-30 是演示锚点日，12-01 供次日策略生成；定时任务每日 06:00 生成次日预测并按日期整份替换。
 -- ---------------------------------------------------------------------
 INSERT INTO biz_load_forecast (forecast_date, forecast_time, load_mw, temperature, source, model_version, create_by, create_time, update_by, update_time, deleted)
 WITH RECURSIVE slot_seq (n) AS (
@@ -524,6 +525,8 @@ WITH RECURSIVE slot_seq (n) AS (
     SELECT n + 1 FROM slot_seq WHERE n < 95
 ),
 target_date (forecast_date, temp_factor, calendar_factor) AS (
+    SELECT CAST('2026-11-29' AS DATE), 1.05, 1.00
+    UNION ALL
     SELECT CAST('2026-11-30' AS DATE), 1.05, 1.00
     UNION ALL
     SELECT CAST('2026-12-01' AS DATE), 1.05, 1.00
@@ -554,6 +557,74 @@ INNER JOIN history h
        AND h.stat_date < t.forecast_date
 GROUP BY t.forecast_date, t.temp_factor, t.calendar_factor, s.n
 ORDER BY t.forecast_date, s.n;
+
+-- ---------------------------------------------------------------------
+-- 调度策略：2026-11-30 的六条规则策略，全部为待确认状态
+-- 时段口径：谷段蓄热 23:00-08:00、峰段放热 17:00-21:00、热泵优先 11:00-15:00、
+-- 电锅炉停运 11:00-13:50（高价 ∩ 允许运行 22:00-13:50）、余热回收 06:00-08:00、
+-- 联合运行 22:00-23:00（平价预蓄热，按峰段价差计收益）。预计收益为按 ADR-0007
+-- 规则估算的演示值，实际运行时由 StrategyGenerator 重新计算，二者口径一致、数值随预测与电价变化。
+-- ---------------------------------------------------------------------
+INSERT INTO biz_dispatch_strategy (strategy_date, period_start, period_end, strategy_type, strategy_name, device_tags, expected_benefit, status, sort_no, remark, create_by, create_time, update_by, update_time, deleted)
+VALUES ('2026-11-30', '23:00:00', '08:00:00', 'VALLEY_STORAGE', '谷段蓄热',
+        '高温热泵机组,电极蒸汽锅炉,蓄热水罐', 2080.00, 'PENDING', 1,
+        '谷/深谷时段蓄热，蓄热量取容量 1200 GJ 与谷段热量的较小值；电锅炉标签位于允许运行时段内',
+        0, NOW(), 0, NOW(), 0),
+       ('2026-11-30', '17:00:00', '21:00:00', 'PEAK_RELEASE', '峰段放热',
+        '蓄热水罐,H 区板式换热器', 3230.00, 'PENDING', 2,
+        '尖/峰时段放热，放热量取容量 1200 GJ、谷段蓄热量 92.50 GJ 与高价时段热量的较小值',
+        0, NOW(), 0, NOW(), 0),
+       ('2026-11-30', '11:00:00', '15:00:00', 'HEAT_PUMP_FIRST', '热泵优先',
+        '高温热泵机组', 7420.00, 'PENDING', 3,
+        '峰段热泵按额定容量 3200 kW 优先承担负荷；收益仅统计与电锅炉允许运行时段重叠的部分',
+        0, NOW(), 0, NOW(), 0),
+       ('2026-11-30', '11:00:00', '13:50:00', 'BOILER_STOP', '电锅炉停运',
+        '电极蒸汽锅炉', 460.00, 'PENDING', 4,
+        '位于电锅炉允许运行时段内的高价窗口，停运辅机 160 kW',
+        0, NOW(), 0, NOW(), 0),
+       ('2026-11-30', '06:00:00', '08:00:00', 'WASTE_HEAT_MAX', '余热回收最大化',
+        '余热回收机组,H 区板式换热器', 91.00, 'PENDING', 5,
+        '余热回收最大化，回收热量受机组额定功率 800 kW 约束',
+        0, NOW(), 0, NOW(), 0),
+       ('2026-11-30', '22:00:00', '23:00:00', 'JOINT_OPERATION', '联合运行',
+        '蓄热水罐,电极蒸汽锅炉,高温热泵机组', 1600.00, 'PENDING', 6,
+        '平价时段联合预蓄热，替代峰段锅炉产热，产汽量受额定 8 t/h 约束',
+        0, NOW(), 0, NOW(), 0);
+
+-- ---------------------------------------------------------------------
+-- T+1 回看：2026-11-29 的预测热量与实际热量按同一口径汇总后落库
+-- 预测热量 = Σ(15 分钟 MW × 0.9 GJ)，实际热量 = Σ(热泵供热量 + (G+H 区流量)/1000 × 2.8)
+-- 偏差率 = (实际 − 预测) ÷ 预测；绝对偏差 ≤ 10% 可信，≤ 20% 存疑，其余不可信
+-- ---------------------------------------------------------------------
+INSERT INTO biz_forecast_review (review_date, predicted_heat_gj, actual_heat_gj, deviation_rate, conclusion, threshold, remark, create_by, create_time, update_by, update_time, deleted)
+SELECT r.review_date,
+       r.predicted_heat_gj,
+       r.actual_heat_gj,
+       ROUND((r.actual_heat_gj - r.predicted_heat_gj) / r.predicted_heat_gj, 4),
+       CASE
+           WHEN ABS((r.actual_heat_gj - r.predicted_heat_gj) / r.predicted_heat_gj) <= 0.10 THEN 'TRUSTED'
+           WHEN ABS((r.actual_heat_gj - r.predicted_heat_gj) / r.predicted_heat_gj) <= 0.20 THEN 'DOUBTFUL'
+           ELSE 'UNTRUSTED'
+       END,
+       0.1000,
+       '预测 96 点 vs stat_run_data 小时行',
+       0, NOW(), 0, NOW(), 0
+FROM (
+    SELECT CAST('2026-11-29' AS DATE) AS review_date,
+           (SELECT ROUND(SUM(f.load_mw * 0.25 * 3.6), 2)
+            FROM biz_load_forecast f
+            WHERE f.deleted = 0
+              AND f.source = 'MODEL'
+              AND f.forecast_date = '2026-11-29') AS predicted_heat_gj,
+           (SELECT ROUND(SUM(s.heat_supply_gj + (s.g_area_flow_kg + s.h_area_flow_kg) / 1000 * 2.8), 2)
+            FROM stat_run_data s
+            WHERE s.deleted = 0
+              AND s.granularity = 'HOUR'
+              AND s.stat_time >= '2026-11-29 00:00:00'
+              AND s.stat_time < '2026-11-30 00:00:00') AS actual_heat_gj
+) r
+WHERE r.predicted_heat_gj > 0
+  AND r.actual_heat_gj > 0;
 
 -- ---------------------------------------------------------------------
 -- 行业能效基准：运行总览能效监测的对照值；2026 年口径，能效碳排票可继续追加

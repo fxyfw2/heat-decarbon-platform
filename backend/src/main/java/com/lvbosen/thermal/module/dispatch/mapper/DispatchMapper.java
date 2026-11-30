@@ -50,4 +50,42 @@ public interface DispatchMapper {
             LIMIT 1
             """)
     BigDecimal selectLatestPointValue(@Param("pointCode") String pointCode);
+
+    /**
+     * 取某类设备的最大额定容量，热泵用于约束峰段可承担热量，电锅炉用于约束联合运行产汽量。
+     * <p>热泵台账的 {@code rated_capacity} 为 kW，电锅炉为 t/h，由调用方按设备类型解释单位。</p>
+     */
+    @Select("""
+            SELECT MAX(d.rated_capacity)
+            FROM dev_device d
+            INNER JOIN dev_device_type t ON t.id = d.type_id AND t.deleted = 0
+            WHERE d.deleted = 0
+              AND t.type_code = #{typeCode}
+            """)
+    BigDecimal selectMaxRatedCapacityByType(@Param("typeCode") String typeCode);
+
+    /**
+     * 取某类设备的最大额定功率（kW），余热回收机组用于约束可回收热量。
+     */
+    @Select("""
+            SELECT MAX(d.rated_power)
+            FROM dev_device d
+            INNER JOIN dev_device_type t ON t.id = d.type_id AND t.deleted = 0
+            WHERE d.deleted = 0
+              AND t.type_code = #{typeCode}
+            """)
+    BigDecimal selectMaxRatedPowerByType(@Param("typeCode") String typeCode);
+
+    /**
+     * 按设备编码取额定功率（kW），电锅炉停运收益按辅机功率估算。
+     */
+    @Select("""
+            SELECT d.rated_power
+            FROM dev_device d
+            WHERE d.deleted = 0
+              AND d.device_code = #{deviceCode}
+            ORDER BY d.id
+            LIMIT 1
+            """)
+    BigDecimal selectRatedPowerByDeviceCode(@Param("deviceCode") String deviceCode);
 }

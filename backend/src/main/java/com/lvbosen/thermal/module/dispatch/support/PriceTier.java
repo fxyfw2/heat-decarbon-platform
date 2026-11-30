@@ -35,6 +35,17 @@ public enum PriceTier {
     }
 
     /**
+     * 档位的分钟区间副本，供策略生成按固定时段推导窗口；调用方修改返回值不影响枚举定义。
+     */
+    public int[][] getMinuteRanges() {
+        int[][] copy = new int[minuteRanges.length][];
+        for (int i = 0; i < minuteRanges.length; i++) {
+            copy[i] = new int[]{minuteRanges[i][0], minuteRanges[i][1]};
+        }
+        return copy;
+    }
+
+    /**
      * 判断档位是否属于可被蓄热替代的高价时段（尖峰与峰段）。
      */
     public boolean isHighPrice() {

@@ -56,45 +56,71 @@
     />
 
     <div class="dispatch__bottom">
-      <section class="dispatch__pending">
-        <header class="dispatch__pending-head">
-          <h2 class="dispatch__pending-title">调度策略</h2>
-          <el-tag size="small" effect="plain" type="info">待交付</el-tag>
-        </header>
-        <p class="dispatch__pending-text">
-          策略生成、单条确认下发与一键全部下发将在下一批实现，届时按执行时段与策略类型展示卡片。
-        </p>
-      </section>
+      <StrategyBoard
+        :data="strategyData"
+        :loading="strategyLoading"
+        :failed="strategyFailed"
+        :can-issue="canIssue"
+        :issuing-id="issuingId"
+        :issuing-all="issuingAll"
+        @issue="handleIssue"
+        @issue-all="handleIssueAll"
+        @retry="loadStrategies"
+      />
 
-      <section class="dispatch__pending">
-        <header class="dispatch__pending-head">
-          <h2 class="dispatch__pending-title">T+1 回看</h2>
-          <el-tag size="small" effect="plain" type="info">待交付</el-tag>
-        </header>
-        <p class="dispatch__pending-text">
-          昨日预测热量、实际热量、回看偏差与模型可信结论将在下一批实现。
-        </p>
-      </section>
+      <ForecastReviewPanel
+        :data="review"
+        :loading="reviewLoading"
+        :failed="reviewFailed"
+        @retry="loadReview"
+      />
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { Coin, Odometer, PriceTag, TrendCharts } from '@element-plus/icons-vue'
 import IndicatorTile from './dispatch/components/IndicatorTile.vue'
 import LoadForecastPanel from './dispatch/components/LoadForecastPanel.vue'
-import { getDispatchIndicators, getLoadForecast } from '@/api/dispatch'
+import StrategyBoard from './dispatch/components/StrategyBoard.vue'
+import ForecastReviewPanel from './dispatch/components/ForecastReviewPanel.vue'
+import {
+  getDispatchIndicators,
+  getDispatchStrategies,
+  getForecastReview,
+  getLoadForecast,
+  issueAllStrategies,
+  issueStrategy
+} from '@/api/dispatch'
 import { PRICE_TIER_COLORS } from '@/config/dispatch'
-import type { DispatchIndicators, LoadForecastData } from '@/types/dispatch'
+import { useUserStore } from '@/stores/user'
+import type {
+  DispatchIndicators,
+  DispatchStrategyList,
+  ForecastReview,
+  LoadForecastData
+} from '@/types/dispatch'
 import { clampPercent, formatInteger, formatNumber, formatPrice } from '@/utils/dispatch'
+
+const userStore = useUserStore()
+const canIssue = computed(() => userStore.hasPermission('strategy:issue'))
 
 const indicators = ref<DispatchIndicators | null>(null)
 const chartData = ref<LoadForecastData | null>(null)
+const strategyData = ref<DispatchStrategyList | null>(null)
+const review = ref<ForecastReview | null>(null)
 const indicatorsLoading = ref(true)
 const chartLoading = ref(true)
+const strategyLoading = ref(true)
+const reviewLoading = ref(true)
 const indicatorsFailed = ref(false)
 const chartFailed = ref(false)
+const strategyFailed = ref(false)
+const reviewFailed = ref(false)
+const issuingId = ref<number | null>(null)
+const issuingAll = ref(false)
 
 const forecastDateText = computed(() => indicators.value?.forecastDate ?? '—')
 const showNoForecast = computed(() => indicators.value !== null && !indicators.value.hasForecast)
@@ -134,6 +160,8 @@ const storageHint = computed(() => {
 onMounted(() => {
   void loadIndicators()
   void loadChart()
+  void loadStrategies()
+  void loadReview()
 })
 
 async function loadIndicators(): Promise<void> {
@@ -159,6 +187,101 @@ async function loadChart(): Promise<void> {
   } finally {
     chartLoading.value = false
   }
+}
+
+async function loadStrategies(): Promise<void> {
+  strategyLoading.value = true
+  strategyFailed.value = false
+  try {
+    strategyData.value = await getDispatchStrategies()
+  } catch {
+    strategyFailed.value = true
+  } finally {
+    strategyLoading.value = false
+  }
+}
+
+async function loadReview(): Promise<void> {
+  reviewLoading.value = true
+  reviewFailed.value = false
+  try {
+    review.value = await getForecastReview()
+  } catch {
+    reviewFailed.value = true
+  } finally {
+    reviewLoading.value = false
+  }
+}
+
+async function handleIssue(id: number): Promise<void> {
+  const strategy = strategyData.value?.strategies.find((item) => item.id === id)
+  if (!strategy) {
+    return
+  }
+  try {
+    await ElMessageBox.confirm(
+      `确认下发「${strategy.strategyName}」（${strategy.periodLabel}）？下发后控制系统将按该时段执行。`,
+      '确认下发策略',
+      { type: 'warning', confirmButtonText: '确认下发', cancelButtonText: '取消' }
+    )
+  } catch {
+    return
+  }
+
+  issuingId.value = id
+  try {
+    const result = await issueStrategy(id, newRequestId())
+    ElMessage.success(result.alreadyIssued
+      ? '该策略已下发，未重复创建执行记录'
+      : `策略「${result.strategyName}」已下发`)
+    await loadStrategies()
+  } catch {
+    // 请求拦截器已提示失败原因
+  } finally {
+    issuingId.value = null
+  }
+}
+
+async function handleIssueAll(): Promise<void> {
+  const pendingCount = strategyData.value?.pendingCount ?? 0
+  if (pendingCount === 0) {
+    ElMessage.info('没有待下发的策略')
+    return
+  }
+  try {
+    await ElMessageBox.confirm(
+      `确认一键下发全部 ${pendingCount} 条待确认策略（共 ${strategyData.value?.total ?? pendingCount} 条）？已下发的策略将被跳过。`,
+      '一键全部下发',
+      { type: 'warning', confirmButtonText: '全部下发', cancelButtonText: '取消' }
+    )
+  } catch {
+    return
+  }
+
+  issuingAll.value = true
+  try {
+    const result = await issueAllStrategies(newRequestId(), strategyData.value?.date)
+    if (result.issuedCount === 0) {
+      ElMessage.info(result.message)
+    } else {
+      ElMessage.success(result.message)
+    }
+    await loadStrategies()
+  } catch {
+    // 请求拦截器已提示失败原因
+  } finally {
+    issuingAll.value = false
+  }
+}
+
+/**
+ * 每次确认下发都生成新的幂等请求号；服务端与 request_id 列均为 64 位，优先用 UUID。
+ */
+function newRequestId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID()
+  }
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
 }
 </script>
 
@@ -249,33 +372,6 @@ async function loadChart(): Promise<void> {
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   gap: 14px;
   margin-top: 14px;
-}
-
-.dispatch__pending {
-  padding: 14px 16px;
-  border: 1px dashed var(--td-color-border);
-  border-radius: var(--td-radius-md);
-  background: #fcfcfd;
-}
-
-.dispatch__pending-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.dispatch__pending-title {
-  font-size: 14px;
-  font-weight: 650;
-  color: var(--td-color-text);
-}
-
-.dispatch__pending-text {
-  margin-top: 8px;
-  font-size: 12px;
-  line-height: 1.7;
-  color: var(--td-color-text-secondary);
 }
 
 @media (max-width: 1200px) {

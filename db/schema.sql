@@ -446,6 +446,7 @@ CREATE TABLE biz_load_forecast (
     KEY idx_biz_load_forecast_date (forecast_date)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_general_ci COMMENT = '负荷预测';
 
+-- 唯一键不含 deleted：本表不做逻辑删除（无删除入口），重建当日策略须物理删除后重新生成
 CREATE TABLE biz_dispatch_strategy (
     id               BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
     strategy_date    DATE          NOT NULL COMMENT '策略日期',
@@ -464,7 +465,7 @@ CREATE TABLE biz_dispatch_strategy (
     update_time      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     deleted          TINYINT       NOT NULL DEFAULT 0 COMMENT '逻辑删除',
     PRIMARY KEY (id),
-    KEY idx_biz_dispatch_date (strategy_date)
+    UNIQUE KEY uk_biz_dispatch_strategy (strategy_date, period_start, period_end, strategy_type)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_general_ci COMMENT = '调度策略';
 
 CREATE TABLE biz_strategy_issue (
