@@ -153,29 +153,30 @@ VALUES (1, 'HEAT_PUMP', '高温热泵', 'heat-pump', 1, 1, 0, NOW(), 0, NOW(), 0
        (4, 'WASTE_HEAT', '余热回收机组', 'waste-heat', 4, 1, 0, NOW(), 0, NOW(), 0),
        (5, 'TANK', '蓄热水罐', 'tank', 5, 1, 0, NOW(), 0, NOW(), 0);
 
+-- 设备 ID 按原型图能耗宽表的列顺序编排：6 台循环泵在前，其后为电极蒸汽锅炉、高温热泵与锅炉辅机。
 INSERT INTO dev_device (id, device_code, device_name, type_id, model, install_date, commission_date, rated_power, rated_capacity, area_code, location, run_status, design_life_years, remark, create_by, create_time, update_by, update_time, deleted)
-VALUES (1, 'HP-001', '高温热泵机组', 1, 'HTHP-1200', '2024-06-15', '2024-09-01', 1200.00, 3200.00, 'G', 'G 区热泵机房', 'RUNNING', 15, '高温热泵主机', 0, NOW(), 0, NOW(), 0),
-       (2, 'EB-001', '电极蒸汽锅炉', 2, 'EVB-2000', '2024-07-10', '2024-10-01', 2000.00, 8.00, 'H', 'H 区锅炉房', 'RUNNING', 15, '额定产汽 8 t/h', 0, NOW(), 0, NOW(), 0),
-       (3, 'EB-001-AUX', '电极蒸汽锅炉辅机', 2, 'EVB-AUX', '2024-07-10', '2024-10-01', 160.00, NULL, 'H', 'H 区锅炉房', 'RUNNING', 15, '给水泵、风机与控制柜等辅机总表', 0, NOW(), 0, NOW(), 0),
-       (4, 'CP-6-1', '循环泵机组 6#-1', 3, 'KQSN-350', '2024-05-20', '2024-09-01', 110.00, NULL, 'G', 'G 区循环泵房', 'RUNNING', 12, '一次网循环泵', 0, NOW(), 0, NOW(), 0),
-       (5, 'CP-6-2', '循环泵机组 6#-2', 3, 'KQSN-350', '2024-05-20', '2024-09-01', 110.00, NULL, 'G', 'G 区循环泵房', 'RUNNING', 12, '一次网循环泵', 0, NOW(), 0, NOW(), 0),
-       (6, 'CP-3-1', '循环泵机组 3#-1', 3, 'KQSN-250', '2024-05-20', '2024-09-01', 55.00, NULL, 'G', 'G 区循环泵房', 'RUNNING', 12, '二次网循环泵', 0, NOW(), 0, NOW(), 0),
-       (7, 'CP-3-2', '循环泵机组 3#-2', 3, 'KQSN-250', '2024-05-20', '2024-09-01', 55.00, NULL, 'G', 'G 区循环泵房', 'RUNNING', 12, '二次网循环泵', 0, NOW(), 0, NOW(), 0),
-       (8, 'CP-4-1', '循环泵机组 4#-1', 3, 'KQSN-200', '2024-05-20', '2024-09-01', 37.00, NULL, 'H', 'H 区循环泵房', 'RUNNING', 12, '末端循环泵', 0, NOW(), 0, NOW(), 0),
-       (9, 'CP-4-2', '循环泵机组 4#-2', 3, 'KQSN-200', '2024-05-20', '2024-09-01', 37.00, NULL, 'H', 'H 区循环泵房', 'RUNNING', 12, '末端循环泵', 0, NOW(), 0, NOW(), 0),
+VALUES (1, 'CP-6-1', '循环泵机组 6#-1', 3, 'KQSN-350', '2024-05-20', '2024-09-01', 110.00, NULL, 'G', 'G 区循环泵房', 'RUNNING', 12, '一次网循环泵', 0, NOW(), 0, NOW(), 0),
+       (2, 'CP-6-2', '循环泵机组 6#-2', 3, 'KQSN-350', '2024-05-20', '2024-09-01', 110.00, NULL, 'G', 'G 区循环泵房', 'RUNNING', 12, '一次网循环泵', 0, NOW(), 0, NOW(), 0),
+       (3, 'CP-3-1', '循环泵机组 3#-1', 3, 'KQSN-250', '2024-05-20', '2024-09-01', 55.00, NULL, 'G', 'G 区循环泵房', 'RUNNING', 12, '二次网循环泵', 0, NOW(), 0, NOW(), 0),
+       (4, 'CP-3-2', '循环泵机组 3#-2', 3, 'KQSN-250', '2024-05-20', '2024-09-01', 55.00, NULL, 'G', 'G 区循环泵房', 'RUNNING', 12, '二次网循环泵', 0, NOW(), 0, NOW(), 0),
+       (5, 'CP-4-1', '循环泵机组 4#-1', 3, 'KQSN-200', '2024-05-20', '2024-09-01', 37.00, NULL, 'H', 'H 区循环泵房', 'RUNNING', 12, '末端循环泵', 0, NOW(), 0, NOW(), 0),
+       (6, 'CP-4-2', '循环泵机组 4#-2', 3, 'KQSN-200', '2024-05-20', '2024-09-01', 37.00, NULL, 'H', 'H 区循环泵房', 'RUNNING', 12, '末端循环泵', 0, NOW(), 0, NOW(), 0),
+       (7, 'EB-001', '电极蒸汽锅炉', 2, 'EVB-2000', '2024-07-10', '2024-10-01', 2000.00, 8.00, 'H', 'H 区锅炉房', 'RUNNING', 15, '额定产汽 8 t/h', 0, NOW(), 0, NOW(), 0),
+       (8, 'HP-001', '高温热泵机组', 1, 'HTHP-1200', '2024-06-15', '2024-09-01', 1200.00, 3200.00, 'G', 'G 区热泵机房', 'RUNNING', 15, '高温热泵主机', 0, NOW(), 0, NOW(), 0),
+       (9, 'EB-001-AUX', '电极蒸汽锅炉辅机', 2, 'EVB-AUX', '2024-07-10', '2024-10-01', 160.00, NULL, 'H', 'H 区锅炉房', 'RUNNING', 15, '给水泵、风机与控制柜等辅机总表', 0, NOW(), 0, NOW(), 0),
        (10, 'WH-001', '余热回收机组', 4, 'WHR-800', '2024-06-01', '2024-09-15', 800.00, NULL, 'G', 'G 区余热回收间', 'RUNNING', 15, '烟气与凝结水余热回收', 0, NOW(), 0, NOW(), 0),
        (11, 'TANK-001', '蓄热水罐', 5, 'TANK-1200', '2024-06-01', '2024-09-15', NULL, 1200.00, 'COMMON', 'G 区与 H 区之间', 'RUNNING', 20, '蓄热容量 1200 GJ', 0, NOW(), 0, NOW(), 0);
 
 INSERT INTO dev_point (id, point_code, point_name, device_id, point_type, unit, collect_cycle_sec, tag_address, min_value, max_value, sort_no, status, create_by, create_time, update_by, update_time, deleted)
-VALUES (1, 'METER.HP001.KWH', '高温热泵电表电量', 1, 'ENERGY', 'kWh', 60, 'Modbus.HP001.40001', 0, 9999999, 1, 1, 0, NOW(), 0, NOW(), 0),
-       (2, 'METER.EB001.KWH', '电极蒸汽锅炉电表电量', 2, 'ENERGY', 'kWh', 60, 'Modbus.EB001.40001', 0, 9999999, 1, 1, 0, NOW(), 0, NOW(), 0),
-       (3, 'METER.EB001AUX.KWH', '电极蒸汽锅炉辅机电表电量', 3, 'ENERGY', 'kWh', 60, 'Modbus.EB001AUX.40001', 0, 9999999, 1, 1, 0, NOW(), 0, NOW(), 0),
-       (4, 'METER.CP61.KWH', '循环泵机组 6#-1 电表电量', 4, 'ENERGY', 'kWh', 60, 'Modbus.CP61.40001', 0, 9999999, 1, 1, 0, NOW(), 0, NOW(), 0),
-       (5, 'METER.CP62.KWH', '循环泵机组 6#-2 电表电量', 5, 'ENERGY', 'kWh', 60, 'Modbus.CP62.40001', 0, 9999999, 1, 1, 0, NOW(), 0, NOW(), 0),
-       (6, 'METER.CP31.KWH', '循环泵机组 3#-1 电表电量', 6, 'ENERGY', 'kWh', 60, 'Modbus.CP31.40001', 0, 9999999, 1, 1, 0, NOW(), 0, NOW(), 0),
-       (7, 'METER.CP32.KWH', '循环泵机组 3#-2 电表电量', 7, 'ENERGY', 'kWh', 60, 'Modbus.CP32.40001', 0, 9999999, 1, 1, 0, NOW(), 0, NOW(), 0),
-       (8, 'METER.CP41.KWH', '循环泵机组 4#-1 电表电量', 8, 'ENERGY', 'kWh', 60, 'Modbus.CP41.40001', 0, 9999999, 1, 1, 0, NOW(), 0, NOW(), 0),
-       (9, 'METER.CP42.KWH', '循环泵机组 4#-2 电表电量', 9, 'ENERGY', 'kWh', 60, 'Modbus.CP42.40001', 0, 9999999, 1, 1, 0, NOW(), 0, NOW(), 0);
+VALUES (1, 'METER.HP001.KWH', '高温热泵电表电量', 8, 'ENERGY', 'kWh', 60, 'Modbus.HP001.40001', 0, 9999999, 1, 1, 0, NOW(), 0, NOW(), 0),
+       (2, 'METER.EB001.KWH', '电极蒸汽锅炉电表电量', 7, 'ENERGY', 'kWh', 60, 'Modbus.EB001.40001', 0, 9999999, 1, 1, 0, NOW(), 0, NOW(), 0),
+       (3, 'METER.EB001AUX.KWH', '电极蒸汽锅炉辅机电表电量', 9, 'ENERGY', 'kWh', 60, 'Modbus.EB001AUX.40001', 0, 9999999, 1, 1, 0, NOW(), 0, NOW(), 0),
+       (4, 'METER.CP61.KWH', '循环泵机组 6#-1 电表电量', 1, 'ENERGY', 'kWh', 60, 'Modbus.CP61.40001', 0, 9999999, 1, 1, 0, NOW(), 0, NOW(), 0),
+       (5, 'METER.CP62.KWH', '循环泵机组 6#-2 电表电量', 2, 'ENERGY', 'kWh', 60, 'Modbus.CP62.40001', 0, 9999999, 1, 1, 0, NOW(), 0, NOW(), 0),
+       (6, 'METER.CP31.KWH', '循环泵机组 3#-1 电表电量', 3, 'ENERGY', 'kWh', 60, 'Modbus.CP31.40001', 0, 9999999, 1, 1, 0, NOW(), 0, NOW(), 0),
+       (7, 'METER.CP32.KWH', '循环泵机组 3#-2 电表电量', 4, 'ENERGY', 'kWh', 60, 'Modbus.CP32.40001', 0, 9999999, 1, 1, 0, NOW(), 0, NOW(), 0),
+       (8, 'METER.CP41.KWH', '循环泵机组 4#-1 电表电量', 5, 'ENERGY', 'kWh', 60, 'Modbus.CP41.40001', 0, 9999999, 1, 1, 0, NOW(), 0, NOW(), 0),
+       (9, 'METER.CP42.KWH', '循环泵机组 4#-2 电表电量', 6, 'ENERGY', 'kWh', 60, 'Modbus.CP42.40001', 0, 9999999, 1, 1, 0, NOW(), 0, NOW(), 0);
 
 -- ---------------------------------------------------------------------
 -- 测点历史值：2026-08-01 至 2026-11-30 逐小时区间电量（kWh）
@@ -291,3 +292,50 @@ SELECT DATE_FORMAT(stat_date, '%Y-%m'),
 FROM stat_energy_sharing_daily
 WHERE deleted = 0
 GROUP BY DATE_FORMAT(stat_date, '%Y-%m'), device_id;
+
+-- ---------------------------------------------------------------------
+-- 设备能耗宽表数据源：时/日/月三种粒度
+-- 时粒度由测点历史值汇总，日/月粒度由分时能耗聚合表抄写；系统总表不落库，
+-- 由查询服务对设备行实时求和，保证总表等于各分表之和。
+-- ---------------------------------------------------------------------
+INSERT INTO stat_device_energy (granularity, stat_time, device_id, device_code, device_name, energy_value, unit, create_by, create_time, update_by, update_time, deleted)
+SELECT 'HOUR',
+       DATE_ADD(DATE(v.ts), INTERVAL HOUR(v.ts) HOUR),
+       p.device_id,
+       MAX(d.device_code),
+       MAX(d.device_name),
+       SUM(v.point_value),
+       'kWh', 0, NOW(), 0, NOW(), 0
+FROM ts_point_value v
+INNER JOIN dev_point p ON p.id = v.point_id AND p.deleted = 0 AND p.point_type = 'ENERGY'
+INNER JOIN dev_device d ON d.id = p.device_id AND d.deleted = 0
+WHERE v.deleted = 0
+GROUP BY DATE_ADD(DATE(v.ts), INTERVAL HOUR(v.ts) HOUR), p.device_id;
+
+INSERT INTO stat_device_energy (granularity, stat_time, device_id, device_code, device_name, energy_value, unit, create_by, create_time, update_by, update_time, deleted)
+SELECT 'DAY',
+       d.stat_date,
+       d.device_id,
+       dev.device_code,
+       d.device_name,
+       d.total_energy,
+       d.unit,
+       0, NOW(), 0, NOW(), 0
+FROM stat_energy_sharing_daily d
+INNER JOIN dev_device dev ON dev.id = d.device_id AND dev.deleted = 0
+WHERE d.deleted = 0
+  AND d.device_id > 0;
+
+INSERT INTO stat_device_energy (granularity, stat_time, device_id, device_code, device_name, energy_value, unit, create_by, create_time, update_by, update_time, deleted)
+SELECT 'MONTH',
+       STR_TO_DATE(CONCAT(d.stat_month, '-01'), '%Y-%m-%d'),
+       d.device_id,
+       dev.device_code,
+       d.device_name,
+       d.total_energy,
+       d.unit,
+       0, NOW(), 0, NOW(), 0
+FROM stat_energy_sharing_monthly d
+INNER JOIN dev_device dev ON dev.id = d.device_id AND dev.deleted = 0
+WHERE d.deleted = 0
+  AND d.device_id > 0;

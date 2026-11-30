@@ -13,6 +13,7 @@ import com.lvbosen.thermal.module.analysis.energy.mapper.TimeSharingEnergyMapper
 import com.lvbosen.thermal.module.analysis.energy.service.TimeSharingEnergyService;
 import com.lvbosen.thermal.module.analysis.energy.support.EnergyConstants;
 import com.lvbosen.thermal.module.analysis.energy.support.EnergyMath;
+import com.lvbosen.thermal.module.analysis.energy.support.EnergyRanges;
 import com.lvbosen.thermal.module.analysis.energy.vo.TimeSharingEnergyVO;
 import com.lvbosen.thermal.module.device.mapper.DevDeviceMapper;
 import com.lvbosen.thermal.module.device.vo.DeviceOptionVO;
@@ -22,7 +23,6 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 /**
@@ -36,10 +36,6 @@ import java.util.List;
 @RequiredArgsConstructor
 public class TimeSharingEnergyServiceImpl implements TimeSharingEnergyService {
 
-    private static final int HOUR_MAX_DAYS = 31;
-    private static final int DAY_MAX_DAYS = 366;
-    private static final int MONTH_MAX_MONTHS = 60;
-
     private final TimeSharingEnergyMapper timeSharingEnergyMapper;
     private final DevDeviceMapper devDeviceMapper;
 
@@ -50,9 +46,9 @@ public class TimeSharingEnergyServiceImpl implements TimeSharingEnergyService {
 
     @Override
     public PageResult<TimeSharingEnergyVO> page(TimeSharingEnergyQuery query) {
-        validate(query);
+        EnergyRanges.validate(query.getStartDate(), query.getEndDate(), query.getGranularity());
         long deviceId = normalizeDeviceId(query.getDeviceId());
-        EnergyGranularity granularity = normalizeGranularity(query.getGranularity());
+        EnergyGranularity granularity = EnergyRanges.normalize(query.getGranularity());
         LocalDate start = query.getStartDate();
         LocalDate end = query.getEndDate();
 
@@ -73,9 +69,9 @@ public class TimeSharingEnergyServiceImpl implements TimeSharingEnergyService {
 
     @Override
     public List<TimeSharingEnergyVO> listForExport(TimeSharingEnergyFilter filter) {
-        validate(filter);
+        EnergyRanges.validate(filter.getStartDate(), filter.getEndDate(), filter.getGranularity());
         long deviceId = normalizeDeviceId(filter.getDeviceId());
-        EnergyGranularity granularity = normalizeGranularity(filter.getGranularity());
+        EnergyGranularity granularity = EnergyRanges.normalize(filter.getGranularity());
         LocalDate start = filter.getStartDate();
         LocalDate end = filter.getEndDate();
 
@@ -89,51 +85,12 @@ public class TimeSharingEnergyServiceImpl implements TimeSharingEnergyService {
         return rows.stream().map(this::toVO).toList();
     }
 
-    /**
-     * 校验日期区间与粒度；区间上限按最坏情况（逐小时）控制单次查询规模。
-     */
-    private void validate(TimeSharingEnergyFilter filter) {
-        LocalDate start = filter.getStartDate();
-        LocalDate end = filter.getEndDate();
-        if (start == null || end == null) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "请选择查询日期区间");
-        }
-        if (start.isAfter(end)) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "开始日期不能晚于结束日期");
-        }
-
-        long days = ChronoUnit.DAYS.between(start, end) + 1;
-        switch (normalizeGranularity(filter.getGranularity())) {
-            case HOUR -> {
-                if (days > HOUR_MAX_DAYS) {
-                    throw new BusinessException(ErrorCode.PARAM_INVALID, "时粒度查询区间不能超过 31 天");
-                }
-            }
-            case DAY -> {
-                if (days > DAY_MAX_DAYS) {
-                    throw new BusinessException(ErrorCode.PARAM_INVALID, "日粒度查询区间不能超过 366 天");
-                }
-            }
-            case MONTH -> {
-                long months = ChronoUnit.MONTHS.between(
-                        start.withDayOfMonth(1), end.withDayOfMonth(1)) + 1;
-                if (months > MONTH_MAX_MONTHS) {
-                    throw new BusinessException(ErrorCode.PARAM_INVALID, "月粒度查询区间不能超过 60 个月");
-                }
-            }
-        }
-    }
-
     private long normalizeDeviceId(Long deviceId) {
         long value = deviceId == null ? EnergyConstants.SYSTEM_TOTAL_DEVICE_ID : deviceId;
         if (value < 0) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "设备 ID 不合法");
         }
         return value;
-    }
-
-    private EnergyGranularity normalizeGranularity(EnergyGranularity granularity) {
-        return granularity == null ? EnergyGranularity.DAY : granularity;
     }
 
     private TimeSharingEnergyVO toVO(EnergyBucketRow row) {

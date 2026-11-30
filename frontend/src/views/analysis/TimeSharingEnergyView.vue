@@ -97,7 +97,6 @@
  * 筛选条件变化后自动回到第一页重新取数；导出使用当前筛选条件，不受分页限制。
  */
 import { computed, onMounted, reactive, ref } from 'vue'
-import dayjs from 'dayjs'
 import { Download, Refresh, Search } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import TablePagination from '@/components/table/TablePagination.vue'
@@ -110,25 +109,13 @@ import { usePagedQuery } from '@/composables/usePagedQuery'
 import { useUserStore } from '@/stores/user'
 import type { DeviceOption } from '@/types/device'
 import type { EnergyGranularity } from '@/types/timeSharingEnergy'
-
-/** 默认展示最近 5 天，与规格的默认区间一致。 */
-const DEFAULT_DAYS = 5
-/** 与后端 TimeSharingEnergyServiceImpl 的区间上限保持一致，后端仍是最终校验方。 */
-const GRANULARITY_LIMITS: Record<EnergyGranularity, number> = {
-  HOUR: 31,
-  DAY: 366,
-  MONTH: 60
-}
-const GRANULARITY_LABELS: Record<EnergyGranularity, string> = {
-  HOUR: '时粒度',
-  DAY: '日粒度',
-  MONTH: '月粒度'
-}
+import { defaultEnergyDateRange, formatEnergy, validateEnergyRange } from '@/utils/energy'
+import { downloadBlob } from '@/utils/download'
 
 const userStore = useUserStore()
 const canExport = computed(() => userStore.hasPermission('analysis:export'))
 
-const initialRange = defaultDateRange()
+const initialRange = defaultEnergyDateRange()
 const query = reactive({
   deviceId: undefined as number | undefined,
   granularity: 'DAY' as EnergyGranularity,
@@ -158,43 +145,10 @@ const { records, total, loading, load, search } = usePagedQuery(query, (params) 
   })
 )
 
-function defaultDateRange(): [string, string] {
-  const end = dayjs()
-  return [
-    end.subtract(DEFAULT_DAYS - 1, 'day').format('YYYY-MM-DD'),
-    end.format('YYYY-MM-DD')
-  ]
-}
-
-function formatEnergy(value: number | null | undefined): string {
-  if (value === null || value === undefined) {
-    return '0'
-  }
-  return Number(value).toLocaleString('zh-CN', { maximumFractionDigits: 2 })
-}
-
-function validateRange(): boolean {
-  const start = dayjs(query.startDate)
-  const end = dayjs(query.endDate)
-  if (start.isAfter(end)) {
-    ElMessage.warning('开始日期不能晚于结束日期')
-    return false
-  }
-
-  const limit = GRANULARITY_LIMITS[query.granularity]
-  const span = query.granularity === 'MONTH'
-    ? end.startOf('month').diff(start.startOf('month'), 'month') + 1
-    : end.diff(start, 'day') + 1
-  if (span > limit) {
-    const unit = query.granularity === 'MONTH' ? '个月' : '天'
-    ElMessage.warning(`${GRANULARITY_LABELS[query.granularity]}查询区间不能超过 ${limit} ${unit}`)
-    return false
-  }
-  return true
-}
-
 function handleSearch(): void {
-  if (!validateRange()) {
+  const message = validateEnergyRange(query)
+  if (message) {
+    ElMessage.warning(message)
     return
   }
   void search()
@@ -206,21 +160,36 @@ function handleDeviceChange(value: number | string | undefined): void {
 }
 
 function handleGranularityChange(value: string | number | boolean): void {
+  const previous = query.granularity
   query.granularity = value as EnergyGranularity
-  handleSearch()
+  const message = validateEnergyRange(query)
+  if (message) {
+    query.granularity = previous
+    ElMessage.warning(message)
+    return
+  }
+  void search()
 }
 
 function handleDateChange(value: unknown): void {
   if (!Array.isArray(value) || value.length !== 2) {
     return
   }
-  query.startDate = String(value[0])
-  query.endDate = String(value[1])
-  handleSearch()
+  const startDate = String(value[0])
+  const endDate = String(value[1])
+  const message = validateEnergyRange({ granularity: query.granularity, startDate, endDate })
+  if (message) {
+    dateRange.value = [query.startDate, query.endDate]
+    ElMessage.warning(message)
+    return
+  }
+  query.startDate = startDate
+  query.endDate = endDate
+  void search()
 }
 
 function handleReset(): void {
-  const range = defaultDateRange()
+  const range = defaultEnergyDateRange()
   query.deviceId = undefined
   query.granularity = 'DAY'
   query.startDate = range[0]
@@ -239,7 +208,9 @@ async function loadDeviceOptions(): Promise<void> {
 }
 
 async function handleExport(): Promise<void> {
-  if (!validateRange()) {
+  const message = validateEnergyRange(query)
+  if (message) {
+    ElMessage.warning(message)
     return
   }
 
@@ -251,14 +222,7 @@ async function handleExport(): Promise<void> {
       startDate: query.startDate,
       endDate: query.endDate
     })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `分时能耗_${query.startDate.replace(/-/g, '')}_${query.endDate.replace(/-/g, '')}.xlsx`
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
-    window.setTimeout(() => URL.revokeObjectURL(url), 0)
+    downloadBlob(blob, `分时能耗_${query.startDate.replace(/-/g, '')}_${query.endDate.replace(/-/g, '')}.xlsx`)
   } catch {
     // 请求拦截器已提示失败原因，保留当前筛选条件供用户调整
   } finally {

@@ -35,6 +35,7 @@ const ModulePlaceholder = () => import('@/views/common/ModulePlaceholderView.vue
 const PriceConfigView = () => import('@/views/strategy/PriceConfigView.vue')
 const BoilerPeriodConfigView = () => import('@/views/strategy/BoilerPeriodConfigView.vue')
 const TimeSharingEnergyView = () => import('@/views/analysis/TimeSharingEnergyView.vue')
+const EnergyByDeviceView = () => import('@/views/analysis/EnergyByDeviceView.vue')
 const ForbiddenView = () => import('@/views/error/ForbiddenView.vue')
 const NotFoundView = () => import('@/views/error/NotFoundView.vue')
 
@@ -70,7 +71,7 @@ export const PAGE_ROUTES: RouteRecordRaw[] = [
   {
     path: 'analysis/energy',
     name: 'analysis-energy',
-    component: ModulePlaceholder,
+    component: EnergyByDeviceView,
     meta: { title: '能耗数据', permission: 'analysis:energy', module: 'analysis', navOrder: 2 }
   },
   {

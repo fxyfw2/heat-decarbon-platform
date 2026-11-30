@@ -27,7 +27,10 @@ export function getEnergyDeviceOptions(): Promise<DeviceOption[]> {
  * 导出 Excel：走数据分析统一导出入口，返回二进制流由页面触发下载。
  */
 export async function exportTimeSharingEnergy(data: TimeSharingEnergyFilter): Promise<Blob> {
-  const response = await service.post<Blob>('/analysis/export', data, {
+  const response = await service.post<Blob>('/analysis/export', {
+    type: 'TIME_SHARING',
+    ...data
+  }, {
     responseType: 'blob'
   })
   return response.data

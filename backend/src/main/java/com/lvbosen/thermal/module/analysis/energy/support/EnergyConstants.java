@@ -20,6 +20,21 @@ public final class EnergyConstants {
      */
     public static final String UNIT = "kWh";
 
+    /**
+     * 时粒度单次查询的日期跨度上限（含首尾）。
+     */
+    public static final int HOUR_MAX_DAYS = 31;
+
+    /**
+     * 日粒度单次查询的日期跨度上限（含首尾）。
+     */
+    public static final int DAY_MAX_DAYS = 366;
+
+    /**
+     * 月粒度单次查询的月份跨度上限（含首尾）。
+     */
+    public static final int MONTH_MAX_MONTHS = 60;
+
     private EnergyConstants() {
     }
 }
