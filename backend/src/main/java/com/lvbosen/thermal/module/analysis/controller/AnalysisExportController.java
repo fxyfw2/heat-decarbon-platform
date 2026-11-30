@@ -12,6 +12,9 @@ import com.lvbosen.thermal.module.analysis.energy.support.EnergyConstants;
 import com.lvbosen.thermal.module.analysis.energy.vo.EnergyByDeviceMatrixVO;
 import com.lvbosen.thermal.module.analysis.energy.vo.EnergyByDeviceRowVO;
 import com.lvbosen.thermal.module.analysis.energy.vo.EnergyDeviceColumnVO;
+import com.lvbosen.thermal.module.analysis.run.dto.RunDataFilter;
+import com.lvbosen.thermal.module.analysis.run.excel.RunDataExcelRow;
+import com.lvbosen.thermal.module.analysis.run.service.RunDataService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
@@ -35,8 +38,7 @@ import java.util.List;
  * 数据分析导出接口。
  *
  * <p>设计文档 §6.2 以 POST /analysis/export 作为三个分析页的统一导出入口；
- * 请求体的 {@code type} 决定导出内容，当前支持分时能耗与能耗数据，
- * 运行数据由后续票据接入时追加枚举与分支。</p>
+ * 请求体的 {@code type} 决定导出内容，支持分时能耗、能耗数据与运行数据。</p>
  */
 @RestController
 @RequestMapping("/api/v1/analysis")
@@ -49,6 +51,7 @@ public class AnalysisExportController {
 
     private final TimeSharingEnergyService timeSharingEnergyService;
     private final EnergyByDeviceService energyByDeviceService;
+    private final RunDataService runDataService;
 
     @PostMapping("/export")
     @PreAuthorize("hasAuthority('analysis:export')")
@@ -59,6 +62,7 @@ public class AnalysisExportController {
         switch (request.getType()) {
             case TIME_SHARING -> exportTimeSharingEnergy(request, response);
             case ENERGY_BY_DEVICE -> exportEnergyByDevice(request, response);
+            case RUN_DATA -> exportRunData(request, response);
         }
     }
 
@@ -121,6 +125,28 @@ public class AnalysisExportController {
                 .registerWriteHandler(new LongestMatchColumnWidthStyleStrategy())
                 .sheet("能耗数据")
                 .doWrite(data);
+    }
+
+    /**
+     * 运行数据导出：时间 + 供热量 + 四路蒸汽流量，固定表头且带单位。
+     */
+    private void exportRunData(AnalysisExportRequest request,
+                               HttpServletResponse response) throws IOException {
+        RunDataFilter filter = new RunDataFilter();
+        filter.setGranularity(request.getGranularity());
+        filter.setStartDate(request.getStartDate());
+        filter.setEndDate(request.getEndDate());
+
+        List<RunDataExcelRow> rows = runDataService.listForExport(filter).stream()
+                .map(RunDataExcelRow::from)
+                .toList();
+
+        prepareResponse(response, "运行数据_"
+                + filter.getStartDate().format(FILE_DATE_FORMAT) + "_"
+                + filter.getEndDate().format(FILE_DATE_FORMAT) + ".xlsx");
+        EasyExcel.write(response.getOutputStream(), RunDataExcelRow.class)
+                .sheet("运行数据")
+                .doWrite(rows);
     }
 
     private void prepareResponse(HttpServletResponse response, String fileName) {

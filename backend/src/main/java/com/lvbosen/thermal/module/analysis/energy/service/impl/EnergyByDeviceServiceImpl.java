@@ -4,7 +4,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lvbosen.thermal.common.api.ErrorCode;
 import com.lvbosen.thermal.common.exception.BusinessException;
-import com.lvbosen.thermal.module.analysis.energy.EnergyGranularity;
+import com.lvbosen.thermal.module.analysis.TimeGranularity;
 import com.lvbosen.thermal.module.analysis.energy.dto.DeviceEnergyPeriodRow;
 import com.lvbosen.thermal.module.analysis.energy.dto.DeviceEnergyValueRow;
 import com.lvbosen.thermal.module.analysis.energy.dto.EnergyByDeviceFilter;
@@ -13,10 +13,11 @@ import com.lvbosen.thermal.module.analysis.energy.mapper.DeviceEnergyMapper;
 import com.lvbosen.thermal.module.analysis.energy.service.EnergyByDeviceService;
 import com.lvbosen.thermal.module.analysis.energy.support.EnergyConstants;
 import com.lvbosen.thermal.module.analysis.energy.support.EnergyMath;
-import com.lvbosen.thermal.module.analysis.energy.support.EnergyRanges;
 import com.lvbosen.thermal.module.analysis.energy.vo.EnergyByDeviceMatrixVO;
 import com.lvbosen.thermal.module.analysis.energy.vo.EnergyByDeviceRowVO;
 import com.lvbosen.thermal.module.analysis.energy.vo.EnergyDeviceColumnVO;
+import com.lvbosen.thermal.module.analysis.support.TimeFormats;
+import com.lvbosen.thermal.module.analysis.support.TimeRanges;
 import com.lvbosen.thermal.module.device.mapper.DevDeviceMapper;
 import com.lvbosen.thermal.module.device.vo.DeviceOptionVO;
 import lombok.RequiredArgsConstructor;
@@ -25,8 +26,6 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.YearMonth;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -43,9 +42,6 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class EnergyByDeviceServiceImpl implements EnergyByDeviceService {
 
-    private static final DateTimeFormatter HOUR_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:00");
-    private static final DateTimeFormatter MONTH_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM");
-
     private final DeviceEnergyMapper deviceEnergyMapper;
     private final DevDeviceMapper devDeviceMapper;
 
@@ -56,8 +52,8 @@ public class EnergyByDeviceServiceImpl implements EnergyByDeviceService {
 
     @Override
     public EnergyByDeviceMatrixVO page(EnergyByDeviceQuery query) {
-        EnergyRanges.validate(query.getStartDate(), query.getEndDate(), query.getGranularity());
-        EnergyGranularity granularity = EnergyRanges.normalize(query.getGranularity());
+        TimeRanges.validate(query.getStartDate(), query.getEndDate(), query.getGranularity());
+        TimeGranularity granularity = TimeRanges.normalize(query.getGranularity());
         List<DeviceOptionVO> meters = devDeviceMapper.selectEnergyDeviceOptions();
         List<EnergyDeviceColumnVO> columns = buildColumns(meters, query.getDeviceId());
         TimeRange range = rangeOf(query.getStartDate(), query.getEndDate(), granularity);
@@ -76,8 +72,8 @@ public class EnergyByDeviceServiceImpl implements EnergyByDeviceService {
 
     @Override
     public EnergyByDeviceMatrixVO listForExport(EnergyByDeviceFilter filter) {
-        EnergyRanges.validate(filter.getStartDate(), filter.getEndDate(), filter.getGranularity());
-        EnergyGranularity granularity = EnergyRanges.normalize(filter.getGranularity());
+        TimeRanges.validate(filter.getStartDate(), filter.getEndDate(), filter.getGranularity());
+        TimeGranularity granularity = TimeRanges.normalize(filter.getGranularity());
         List<DeviceOptionVO> meters = devDeviceMapper.selectEnergyDeviceOptions();
         List<EnergyDeviceColumnVO> columns = buildColumns(meters, filter.getDeviceId());
         TimeRange range = rangeOf(filter.getStartDate(), filter.getEndDate(), granularity);
@@ -121,19 +117,14 @@ public class EnergyByDeviceServiceImpl implements EnergyByDeviceService {
     /**
      * 计算查询时间范围：时/日粒度按自然日，月粒度按自然月。
      */
-    private TimeRange rangeOf(LocalDate start, LocalDate end, EnergyGranularity granularity) {
-        if (granularity == EnergyGranularity.MONTH) {
-            return new TimeRange(
-                    YearMonth.from(start).atDay(1).atStartOfDay(),
-                    YearMonth.from(end).plusMonths(1).atDay(1).atStartOfDay());
-        }
-        return new TimeRange(start.atStartOfDay(), end.plusDays(1).atStartOfDay());
+    private TimeRange rangeOf(LocalDate start, LocalDate end, TimeGranularity granularity) {
+        return new TimeRange(TimeRanges.startTime(start, granularity), TimeRanges.endTime(end, granularity));
     }
 
     /**
      * 取当前页时间桶对应的全部设备取值；时间桶降序且连续，用首尾外扩一个桶即可覆盖。
      */
-    private Map<String, Map<Long, BigDecimal>> loadValues(EnergyGranularity granularity,
+    private Map<String, Map<Long, BigDecimal>> loadValues(TimeGranularity granularity,
                                                           List<LocalDateTime> periods) {
         Map<String, Map<Long, BigDecimal>> values = new HashMap<>();
         if (periods.isEmpty()) {
@@ -149,7 +140,7 @@ public class EnergyByDeviceServiceImpl implements EnergyByDeviceService {
         };
         for (DeviceEnergyValueRow row : deviceEnergyMapper.listValues(
                 granularity.name(), range.start(), range.end())) {
-            values.computeIfAbsent(formatPeriod(row.getStatTime(), granularity), key -> new HashMap<>())
+            values.computeIfAbsent(TimeFormats.format(row.getStatTime(), granularity), key -> new HashMap<>())
                     .put(row.getDeviceId(), EnergyMath.nvl(row.getEnergy()));
         }
         return values;
@@ -162,10 +153,10 @@ public class EnergyByDeviceServiceImpl implements EnergyByDeviceService {
                                              Map<String, Map<Long, BigDecimal>> values,
                                              List<EnergyDeviceColumnVO> columns,
                                              List<DeviceOptionVO> meters,
-                                             EnergyGranularity granularity) {
+                                             TimeGranularity granularity) {
         List<EnergyByDeviceRowVO> rows = new ArrayList<>(periods.size());
         for (LocalDateTime period : periods) {
-            String time = formatPeriod(period, granularity);
+            String time = TimeFormats.format(period, granularity);
             Map<Long, BigDecimal> byDevice = values.getOrDefault(time, Map.of());
             BigDecimal systemTotal = sumMeters(byDevice, meters);
 
@@ -186,14 +177,6 @@ public class EnergyByDeviceServiceImpl implements EnergyByDeviceService {
             total = total.add(EnergyMath.nvl(byDevice.get(meter.getId())));
         }
         return total;
-    }
-
-    private String formatPeriod(LocalDateTime time, EnergyGranularity granularity) {
-        return switch (granularity) {
-            case HOUR -> time.format(HOUR_FORMAT);
-            case DAY -> time.toLocalDate().toString();
-            case MONTH -> time.format(MONTH_FORMAT);
-        };
     }
 
     /**

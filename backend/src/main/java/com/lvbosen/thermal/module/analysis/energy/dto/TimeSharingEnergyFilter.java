@@ -1,6 +1,6 @@
 package com.lvbosen.thermal.module.analysis.energy.dto;
 
-import com.lvbosen.thermal.module.analysis.energy.EnergyGranularity;
+import com.lvbosen.thermal.module.analysis.TimeGranularity;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -18,7 +18,7 @@ public class TimeSharingEnergyFilter {
     private Long deviceId = 0L;
 
     @Schema(description = "时间粒度：HOUR / DAY / MONTH", example = "DAY")
-    private EnergyGranularity granularity = EnergyGranularity.DAY;
+    private TimeGranularity granularity = TimeGranularity.DAY;
 
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     @Schema(type = "string", description = "开始日期 yyyy-MM-dd", example = "2026-11-26")

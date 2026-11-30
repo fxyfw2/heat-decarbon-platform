@@ -72,7 +72,7 @@
         align="center"
         min-width="150"
       >
-        <template #default="{ row }">{{ formatEnergy(row.values[index]) }}</template>
+        <template #default="{ row }">{{ formatMetric(row.values[index]) }}</template>
       </el-table-column>
     </el-table>
 
@@ -103,17 +103,17 @@ import { usePagedQuery } from '@/composables/usePagedQuery'
 import { useUserStore } from '@/stores/user'
 import type { DeviceOption } from '@/types/device'
 import type { EnergyDeviceColumn } from '@/types/energyByDevice'
-import type { EnergyGranularity } from '@/types/timeSharingEnergy'
-import { defaultEnergyDateRange, formatEnergy, validateEnergyRange } from '@/utils/energy'
+import type { TimeGranularity } from '@/types/analysis'
+import { defaultAnalysisDateRange, formatMetric, validateAnalysisRange } from '@/utils/analysis'
 import { downloadBlob } from '@/utils/download'
 
 const userStore = useUserStore()
 const canExport = computed(() => userStore.hasPermission('analysis:export'))
 
-const initialRange = defaultEnergyDateRange()
+const initialRange = defaultAnalysisDateRange()
 const query = reactive({
   deviceId: undefined as number | undefined,
-  granularity: 'DAY' as EnergyGranularity,
+  granularity: 'DAY' as TimeGranularity,
   startDate: initialRange[0],
   endDate: initialRange[1],
   pageNum: 1,
@@ -154,7 +154,7 @@ function isSystemColumn(index: number): boolean {
 }
 
 function handleSearch(): void {
-  const message = validateEnergyRange(query)
+  const message = validateAnalysisRange(query)
   if (message) {
     ElMessage.warning(message)
     return
@@ -169,8 +169,8 @@ function handleDeviceChange(value: number | string | undefined): void {
 
 function handleGranularityChange(value: string | number | boolean): void {
   const previous = query.granularity
-  query.granularity = value as EnergyGranularity
-  const message = validateEnergyRange(query)
+  query.granularity = value as TimeGranularity
+  const message = validateAnalysisRange(query)
   if (message) {
     query.granularity = previous
     ElMessage.warning(message)
@@ -185,7 +185,7 @@ function handleDateChange(value: unknown): void {
   }
   const startDate = String(value[0])
   const endDate = String(value[1])
-  const message = validateEnergyRange({ granularity: query.granularity, startDate, endDate })
+  const message = validateAnalysisRange({ granularity: query.granularity, startDate, endDate })
   if (message) {
     dateRange.value = [query.startDate, query.endDate]
     ElMessage.warning(message)
@@ -197,7 +197,7 @@ function handleDateChange(value: unknown): void {
 }
 
 function handleReset(): void {
-  const range = defaultEnergyDateRange()
+  const range = defaultAnalysisDateRange()
   query.deviceId = undefined
   query.granularity = 'DAY'
   query.startDate = range[0]
@@ -216,7 +216,7 @@ async function loadDeviceOptions(): Promise<void> {
 }
 
 async function handleExport(): Promise<void> {
-  const message = validateEnergyRange(query)
+  const message = validateAnalysisRange(query)
   if (message) {
     ElMessage.warning(message)
     return

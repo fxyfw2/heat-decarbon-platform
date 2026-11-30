@@ -144,16 +144,17 @@ VALUES (1, '13:50:00', '22:00:00', 0, 1, 1, '白天高峰停运', 0, NOW(), 0, N
        (2, '22:00:00', '13:50:00', 1, 2, 1, '夜间谷段运行，跨零点', 0, NOW(), 0, NOW(), 0);
 
 -- ---------------------------------------------------------------------
--- 设备与测点：热泵、电锅炉、循环泵、余热回收与蓄热罐，以及 9 块电表
+-- 设备与测点：热泵、电锅炉、循环泵、余热回收、蓄热罐与计量仪表，以及 9 块电表、1 个热量测点与 4 个流量测点
 -- ---------------------------------------------------------------------
 INSERT INTO dev_device_type (id, type_code, type_name, icon, sort_no, status, create_by, create_time, update_by, update_time, deleted)
 VALUES (1, 'HEAT_PUMP', '高温热泵', 'heat-pump', 1, 1, 0, NOW(), 0, NOW(), 0),
        (2, 'BOILER', '电极蒸汽锅炉', 'boiler', 2, 1, 0, NOW(), 0, NOW(), 0),
        (3, 'CIRCULATOR', '循环泵机组', 'pump', 3, 1, 0, NOW(), 0, NOW(), 0),
        (4, 'WASTE_HEAT', '余热回收机组', 'waste-heat', 4, 1, 0, NOW(), 0, NOW(), 0),
-       (5, 'TANK', '蓄热水罐', 'tank', 5, 1, 0, NOW(), 0, NOW(), 0);
+       (5, 'TANK', '蓄热水罐', 'tank', 5, 1, 0, NOW(), 0, NOW(), 0),
+       (6, 'METER', '计量仪表', 'meter', 6, 1, 0, NOW(), 0, NOW(), 0);
 
--- 设备 ID 按原型图能耗宽表的列顺序编排：6 台循环泵在前，其后为电极蒸汽锅炉、高温热泵与锅炉辅机。
+-- 设备 ID 1-11 按原型图能耗宽表的列顺序编排：6 台循环泵在前，其后为电极蒸汽锅炉、高温热泵与锅炉辅机；12-14 为运行数据的蒸汽流量计。
 INSERT INTO dev_device (id, device_code, device_name, type_id, model, install_date, commission_date, rated_power, rated_capacity, area_code, location, run_status, design_life_years, remark, create_by, create_time, update_by, update_time, deleted)
 VALUES (1, 'CP-6-1', '循环泵机组 6#-1', 3, 'KQSN-350', '2024-05-20', '2024-09-01', 110.00, NULL, 'G', 'G 区循环泵房', 'RUNNING', 12, '一次网循环泵', 0, NOW(), 0, NOW(), 0),
        (2, 'CP-6-2', '循环泵机组 6#-2', 3, 'KQSN-350', '2024-05-20', '2024-09-01', 110.00, NULL, 'G', 'G 区循环泵房', 'RUNNING', 12, '一次网循环泵', 0, NOW(), 0, NOW(), 0),
@@ -165,7 +166,10 @@ VALUES (1, 'CP-6-1', '循环泵机组 6#-1', 3, 'KQSN-350', '2024-05-20', '2024-
        (8, 'HP-001', '高温热泵机组', 1, 'HTHP-1200', '2024-06-15', '2024-09-01', 1200.00, 3200.00, 'G', 'G 区热泵机房', 'RUNNING', 15, '高温热泵主机', 0, NOW(), 0, NOW(), 0),
        (9, 'EB-001-AUX', '电极蒸汽锅炉辅机', 2, 'EVB-AUX', '2024-07-10', '2024-10-01', 160.00, NULL, 'H', 'H 区锅炉房', 'RUNNING', 15, '给水泵、风机与控制柜等辅机总表', 0, NOW(), 0, NOW(), 0),
        (10, 'WH-001', '余热回收机组', 4, 'WHR-800', '2024-06-01', '2024-09-15', 800.00, NULL, 'G', 'G 区余热回收间', 'RUNNING', 15, '烟气与凝结水余热回收', 0, NOW(), 0, NOW(), 0),
-       (11, 'TANK-001', '蓄热水罐', 5, 'TANK-1200', '2024-06-01', '2024-09-15', NULL, 1200.00, 'COMMON', 'G 区与 H 区之间', 'RUNNING', 20, '蓄热容量 1200 GJ', 0, NOW(), 0, NOW(), 0);
+       (11, 'TANK-001', '蓄热水罐', 5, 'TANK-1200', '2024-06-01', '2024-09-15', NULL, 1200.00, 'COMMON', 'G 区与 H 区之间', 'RUNNING', 20, '蓄热容量 1200 GJ', 0, NOW(), 0, NOW(), 0),
+       (12, 'FT-G-001', 'G 区蒸汽流量计', 6, 'VFM-G', '2024-06-01', '2024-09-15', NULL, NULL, 'G', 'G 区蒸汽入口', 'RUNNING', 15, 'G 区工艺用汽计量', 0, NOW(), 0, NOW(), 0),
+       (13, 'FT-H-001', 'H 区蒸汽流量计', 6, 'VFM-H', '2024-06-01', '2024-09-15', NULL, NULL, 'H', 'H 区蒸汽入口', 'RUNNING', 15, 'H 区工艺用汽计量', 0, NOW(), 0, NOW(), 0),
+       (14, 'FT-TERM-001', '末端蒸汽流量计', 6, 'VFM-T', '2024-06-01', '2024-09-15', NULL, NULL, 'H', 'H 区末端用户入口', 'RUNNING', 15, '末端用户用汽计量', 0, NOW(), 0, NOW(), 0);
 
 INSERT INTO dev_point (id, point_code, point_name, device_id, point_type, unit, collect_cycle_sec, tag_address, min_value, max_value, sort_no, status, create_by, create_time, update_by, update_time, deleted)
 VALUES (1, 'METER.HP001.KWH', '高温热泵电表电量', 8, 'ENERGY', 'kWh', 60, 'Modbus.HP001.40001', 0, 9999999, 1, 1, 0, NOW(), 0, NOW(), 0),
@@ -176,7 +180,12 @@ VALUES (1, 'METER.HP001.KWH', '高温热泵电表电量', 8, 'ENERGY', 'kWh', 60
        (6, 'METER.CP31.KWH', '循环泵机组 3#-1 电表电量', 3, 'ENERGY', 'kWh', 60, 'Modbus.CP31.40001', 0, 9999999, 1, 1, 0, NOW(), 0, NOW(), 0),
        (7, 'METER.CP32.KWH', '循环泵机组 3#-2 电表电量', 4, 'ENERGY', 'kWh', 60, 'Modbus.CP32.40001', 0, 9999999, 1, 1, 0, NOW(), 0, NOW(), 0),
        (8, 'METER.CP41.KWH', '循环泵机组 4#-1 电表电量', 5, 'ENERGY', 'kWh', 60, 'Modbus.CP41.40001', 0, 9999999, 1, 1, 0, NOW(), 0, NOW(), 0),
-       (9, 'METER.CP42.KWH', '循环泵机组 4#-2 电表电量', 6, 'ENERGY', 'kWh', 60, 'Modbus.CP42.40001', 0, 9999999, 1, 1, 0, NOW(), 0, NOW(), 0);
+       (9, 'METER.CP42.KWH', '循环泵机组 4#-2 电表电量', 6, 'ENERGY', 'kWh', 60, 'Modbus.CP42.40001', 0, 9999999, 1, 1, 0, NOW(), 0, NOW(), 0),
+       (10, 'HEAT.HP001.GJ', '高温热泵供应热量', 8, 'HEAT', 'GJ', 60, 'Modbus.HP001.40010', 0, 999999, 1, 1, 0, NOW(), 0, NOW(), 0),
+       (11, 'FLOW.G.001', 'G 区蒸汽流量', 12, 'FLOW', 'kg', 60, 'Modbus.FTG.40001', 0, 999999, 1, 1, 0, NOW(), 0, NOW(), 0),
+       (12, 'FLOW.H.001', 'H 区蒸汽流量', 13, 'FLOW', 'kg', 60, 'Modbus.FTH.40001', 0, 999999, 1, 1, 0, NOW(), 0, NOW(), 0),
+       (13, 'FLOW.EB001.001', '电极蒸汽锅炉蒸汽流量', 7, 'FLOW', 'kg', 60, 'Modbus.EB001.40010', 0, 999999, 1, 1, 0, NOW(), 0, NOW(), 0),
+       (14, 'FLOW.TERM.001', '末端蒸汽流量', 14, 'FLOW', 'kg', 60, 'Modbus.FTT.40001', 0, 999999, 1, 1, 0, NOW(), 0, NOW(), 0);
 
 -- ---------------------------------------------------------------------
 -- 测点历史值：2026-08-01 至 2026-11-30 逐小时区间电量（kWh）
@@ -224,6 +233,49 @@ FROM day_seq d
 CROSS JOIN hour_seq h
 CROSS JOIN dev_point p
 WHERE p.point_type = 'ENERGY'
+  AND p.deleted = 0;
+
+-- ---------------------------------------------------------------------
+-- 测点历史值：运行数据的热量与四路蒸汽流量，与电量同区间逐小时归档
+-- 热泵热量按电表电量 × 3.3 的能效比折算为 GJ；流量按小时负荷曲线生成 kg
+-- ---------------------------------------------------------------------
+INSERT INTO ts_point_value (point_id, ts, point_value, quality, create_by, create_time, update_by, update_time, deleted)
+WITH RECURSIVE day_seq (n) AS (
+    SELECT 0
+    UNION ALL
+    SELECT n + 1 FROM day_seq WHERE n < 121
+),
+hour_seq (h) AS (
+    SELECT 0
+    UNION ALL
+    SELECT h + 1 FROM hour_seq WHERE h < 23
+)
+SELECT p.id,
+       DATE_ADD(DATE_ADD('2026-08-01 00:00:00', INTERVAL d.n DAY), INTERVAL h.h HOUR),
+       ROUND(
+           (CASE p.point_code
+                WHEN 'HEAT.HP001.GJ' THEN 92.00 * 3.30 * 0.0036
+                WHEN 'FLOW.G.001' THEN 2950.00
+                WHEN 'FLOW.H.001' THEN 3575.00
+                WHEN 'FLOW.EB001.001' THEN 950.00
+                WHEN 'FLOW.TERM.001' THEN 3400.00
+                ELSE 0
+            END)
+           * (CASE
+                  WHEN h.h IN (19, 20) THEN 1.55
+                  WHEN h.h BETWEEN 11 AND 14 OR h.h BETWEEN 17 AND 18 THEN 1.25
+                  WHEN h.h BETWEEN 8 AND 10 OR h.h BETWEEN 15 AND 16 OR h.h BETWEEN 21 AND 22 THEN 1.00
+                  WHEN h.h IN (6, 7, 23) THEN 0.55
+                  ELSE 0.32
+              END)
+           * (0.90 + 0.20 * (DAYOFMONTH(DATE_ADD('2026-08-01', INTERVAL d.n DAY)) % 5) / 4),
+           4),
+       1, 0, NOW(), 0, NOW(), 0
+FROM day_seq d
+CROSS JOIN hour_seq h
+CROSS JOIN dev_point p
+WHERE p.point_code IN ('HEAT.HP001.GJ', 'FLOW.G.001', 'FLOW.H.001',
+                       'FLOW.EB001.001', 'FLOW.TERM.001')
   AND p.deleted = 0;
 
 -- 每个测点回填一行最新值，取历史值中的最大时间
@@ -339,3 +391,66 @@ FROM stat_energy_sharing_monthly d
 INNER JOIN dev_device dev ON dev.id = d.device_id AND dev.deleted = 0
 WHERE d.deleted = 0
   AND d.device_id > 0;
+
+-- ---------------------------------------------------------------------
+-- 运行数据聚合：热泵供热量与四路蒸汽流量，时/日/月三种粒度
+-- 时粒度由测点历史值汇总，日粒度由小时行累加，月粒度由日行累加。
+-- 生产汽量取 H 区入口流量（t），使用汽量取末端流量（t），供管网损耗计算取数。
+-- ---------------------------------------------------------------------
+INSERT INTO stat_run_data (granularity, stat_time, heat_supply_gj, g_area_flow_kg, h_area_flow_kg, boiler_flow_kg, terminal_flow_kg, produced_steam_t, used_steam_t, create_by, create_time, update_by, update_time, deleted)
+SELECT 'HOUR',
+       t.stat_time,
+       t.heat_supply_gj,
+       t.g_area_flow_kg,
+       t.h_area_flow_kg,
+       t.boiler_flow_kg,
+       t.terminal_flow_kg,
+       ROUND(t.h_area_flow_kg / 1000, 4),
+       ROUND(t.terminal_flow_kg / 1000, 4),
+       0, NOW(), 0, NOW(), 0
+FROM (
+    SELECT DATE_ADD(DATE(v.ts), INTERVAL HOUR(v.ts) HOUR) AS stat_time,
+           SUM(CASE WHEN p.point_code = 'HEAT.HP001.GJ' THEN v.point_value ELSE 0 END) AS heat_supply_gj,
+           SUM(CASE WHEN p.point_code = 'FLOW.G.001' THEN v.point_value ELSE 0 END) AS g_area_flow_kg,
+           SUM(CASE WHEN p.point_code = 'FLOW.H.001' THEN v.point_value ELSE 0 END) AS h_area_flow_kg,
+           SUM(CASE WHEN p.point_code = 'FLOW.EB001.001' THEN v.point_value ELSE 0 END) AS boiler_flow_kg,
+           SUM(CASE WHEN p.point_code = 'FLOW.TERM.001' THEN v.point_value ELSE 0 END) AS terminal_flow_kg
+    FROM ts_point_value v
+    INNER JOIN dev_point p ON p.id = v.point_id AND p.deleted = 0
+    WHERE v.deleted = 0
+      AND p.point_code IN ('HEAT.HP001.GJ', 'FLOW.G.001', 'FLOW.H.001',
+                           'FLOW.EB001.001', 'FLOW.TERM.001')
+    GROUP BY DATE_ADD(DATE(v.ts), INTERVAL HOUR(v.ts) HOUR)
+) t;
+
+INSERT INTO stat_run_data (granularity, stat_time, heat_supply_gj, g_area_flow_kg, h_area_flow_kg, boiler_flow_kg, terminal_flow_kg, produced_steam_t, used_steam_t, create_by, create_time, update_by, update_time, deleted)
+SELECT 'DAY',
+       DATE(t.stat_time),
+       SUM(t.heat_supply_gj),
+       SUM(t.g_area_flow_kg),
+       SUM(t.h_area_flow_kg),
+       SUM(t.boiler_flow_kg),
+       SUM(t.terminal_flow_kg),
+       ROUND(SUM(t.h_area_flow_kg) / 1000, 4),
+       ROUND(SUM(t.terminal_flow_kg) / 1000, 4),
+       0, NOW(), 0, NOW(), 0
+FROM stat_run_data t
+WHERE t.deleted = 0
+  AND t.granularity = 'HOUR'
+GROUP BY DATE(t.stat_time);
+
+INSERT INTO stat_run_data (granularity, stat_time, heat_supply_gj, g_area_flow_kg, h_area_flow_kg, boiler_flow_kg, terminal_flow_kg, produced_steam_t, used_steam_t, create_by, create_time, update_by, update_time, deleted)
+SELECT 'MONTH',
+       STR_TO_DATE(CONCAT(DATE_FORMAT(t.stat_time, '%Y-%m'), '-01'), '%Y-%m-%d'),
+       SUM(t.heat_supply_gj),
+       SUM(t.g_area_flow_kg),
+       SUM(t.h_area_flow_kg),
+       SUM(t.boiler_flow_kg),
+       SUM(t.terminal_flow_kg),
+       ROUND(SUM(t.h_area_flow_kg) / 1000, 4),
+       ROUND(SUM(t.terminal_flow_kg) / 1000, 4),
+       0, NOW(), 0, NOW(), 0
+FROM stat_run_data t
+WHERE t.deleted = 0
+  AND t.granularity = 'DAY'
+GROUP BY DATE_FORMAT(t.stat_time, '%Y-%m');

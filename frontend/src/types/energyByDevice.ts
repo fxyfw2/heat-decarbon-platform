@@ -1,4 +1,4 @@
-import type { EnergyGranularity } from './timeSharingEnergy'
+import type { TimeGranularity } from './analysis'
 
 /**
  * 能耗数据宽表列，与后端 EnergyDeviceColumnVO 对应。
@@ -32,7 +32,7 @@ export interface EnergyByDeviceMatrix {
  */
 export interface EnergyByDeviceFilter {
   deviceId?: number
-  granularity: EnergyGranularity
+  granularity: TimeGranularity
   startDate: string
   endDate: string
 }

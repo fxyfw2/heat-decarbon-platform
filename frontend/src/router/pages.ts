@@ -36,6 +36,7 @@ const PriceConfigView = () => import('@/views/strategy/PriceConfigView.vue')
 const BoilerPeriodConfigView = () => import('@/views/strategy/BoilerPeriodConfigView.vue')
 const TimeSharingEnergyView = () => import('@/views/analysis/TimeSharingEnergyView.vue')
 const EnergyByDeviceView = () => import('@/views/analysis/EnergyByDeviceView.vue')
+const RunDataView = () => import('@/views/analysis/RunDataView.vue')
 const ForbiddenView = () => import('@/views/error/ForbiddenView.vue')
 const NotFoundView = () => import('@/views/error/NotFoundView.vue')
 
@@ -77,7 +78,7 @@ export const PAGE_ROUTES: RouteRecordRaw[] = [
   {
     path: 'analysis/run',
     name: 'analysis-run',
-    component: ModulePlaceholder,
+    component: RunDataView,
     meta: { title: '运行数据', permission: 'analysis:run', module: 'analysis', navOrder: 3 }
   },
   {

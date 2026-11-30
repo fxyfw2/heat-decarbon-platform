@@ -1,7 +1,4 @@
-/**
- * 分时能耗查询粒度，与后端 EnergyGranularity 对应。
- */
-export type EnergyGranularity = 'HOUR' | 'DAY' | 'MONTH'
+import type { TimeGranularity } from './analysis'
 
 /**
  * 分时能耗列表行，与后端 TimeSharingEnergyVO 对应。
@@ -22,7 +19,7 @@ export interface TimeSharingEnergy {
  */
 export interface TimeSharingEnergyFilter {
   deviceId?: number
-  granularity: EnergyGranularity
+  granularity: TimeGranularity
   startDate: string
   endDate: string
 }

@@ -1,6 +1,6 @@
 package com.lvbosen.thermal.module.analysis.energy.service.impl;
 
-import com.lvbosen.thermal.module.analysis.energy.EnergyGranularity;
+import com.lvbosen.thermal.module.analysis.TimeGranularity;
 import com.lvbosen.thermal.module.analysis.energy.dto.EnergyAggregateRow;
 import com.lvbosen.thermal.module.analysis.energy.mapper.DeviceEnergyMapper;
 import com.lvbosen.thermal.module.analysis.energy.mapper.TimeSharingEnergyMapper;
@@ -76,9 +76,9 @@ public class EnergyAggregationServiceImpl implements EnergyAggregationService {
     private void refreshDeviceEnergyDay(LocalDate date) {
         LocalDateTime dayStart = date.atStartOfDay();
         LocalDateTime dayEnd = date.plusDays(1).atStartOfDay();
-        deviceEnergyMapper.deleteByRange(EnergyGranularity.HOUR.name(), dayStart, dayEnd);
+        deviceEnergyMapper.deleteByRange(TimeGranularity.HOUR.name(), dayStart, dayEnd);
         deviceEnergyMapper.insertHourly(dayStart, dayEnd);
-        deviceEnergyMapper.deleteByRange(EnergyGranularity.DAY.name(), dayStart, dayEnd);
+        deviceEnergyMapper.deleteByRange(TimeGranularity.DAY.name(), dayStart, dayEnd);
         deviceEnergyMapper.insertDaily(date);
     }
 
@@ -88,7 +88,7 @@ public class EnergyAggregationServiceImpl implements EnergyAggregationService {
     private void refreshDeviceEnergyMonth(YearMonth month) {
         LocalDateTime monthStart = month.atDay(1).atStartOfDay();
         LocalDateTime monthEnd = month.plusMonths(1).atDay(1).atStartOfDay();
-        deviceEnergyMapper.deleteByRange(EnergyGranularity.MONTH.name(), monthStart, monthEnd);
+        deviceEnergyMapper.deleteByRange(TimeGranularity.MONTH.name(), monthStart, monthEnd);
         deviceEnergyMapper.insertMonthly(month.toString());
     }
 

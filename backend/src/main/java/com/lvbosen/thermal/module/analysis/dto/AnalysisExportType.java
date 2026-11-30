@@ -13,5 +13,10 @@ public enum AnalysisExportType {
     /**
      * 能耗数据：时间 × 各计量电表 + 系统总表。
      */
-    ENERGY_BY_DEVICE
+    ENERGY_BY_DEVICE,
+
+    /**
+     * 运行数据：时间 × 供热量与四路蒸汽流量。
+     */
+    RUN_DATA
 }

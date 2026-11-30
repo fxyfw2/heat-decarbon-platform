@@ -5,7 +5,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lvbosen.thermal.common.api.ErrorCode;
 import com.lvbosen.thermal.common.api.PageResult;
 import com.lvbosen.thermal.common.exception.BusinessException;
-import com.lvbosen.thermal.module.analysis.energy.EnergyGranularity;
+import com.lvbosen.thermal.module.analysis.TimeGranularity;
 import com.lvbosen.thermal.module.analysis.energy.dto.EnergyBucketRow;
 import com.lvbosen.thermal.module.analysis.energy.dto.TimeSharingEnergyFilter;
 import com.lvbosen.thermal.module.analysis.energy.dto.TimeSharingEnergyQuery;
@@ -13,8 +13,8 @@ import com.lvbosen.thermal.module.analysis.energy.mapper.TimeSharingEnergyMapper
 import com.lvbosen.thermal.module.analysis.energy.service.TimeSharingEnergyService;
 import com.lvbosen.thermal.module.analysis.energy.support.EnergyConstants;
 import com.lvbosen.thermal.module.analysis.energy.support.EnergyMath;
-import com.lvbosen.thermal.module.analysis.energy.support.EnergyRanges;
 import com.lvbosen.thermal.module.analysis.energy.vo.TimeSharingEnergyVO;
+import com.lvbosen.thermal.module.analysis.support.TimeRanges;
 import com.lvbosen.thermal.module.device.mapper.DevDeviceMapper;
 import com.lvbosen.thermal.module.device.vo.DeviceOptionVO;
 import lombok.RequiredArgsConstructor;
@@ -46,9 +46,9 @@ public class TimeSharingEnergyServiceImpl implements TimeSharingEnergyService {
 
     @Override
     public PageResult<TimeSharingEnergyVO> page(TimeSharingEnergyQuery query) {
-        EnergyRanges.validate(query.getStartDate(), query.getEndDate(), query.getGranularity());
+        TimeRanges.validate(query.getStartDate(), query.getEndDate(), query.getGranularity());
         long deviceId = normalizeDeviceId(query.getDeviceId());
-        EnergyGranularity granularity = EnergyRanges.normalize(query.getGranularity());
+        TimeGranularity granularity = TimeRanges.normalize(query.getGranularity());
         LocalDate start = query.getStartDate();
         LocalDate end = query.getEndDate();
 
@@ -69,9 +69,9 @@ public class TimeSharingEnergyServiceImpl implements TimeSharingEnergyService {
 
     @Override
     public List<TimeSharingEnergyVO> listForExport(TimeSharingEnergyFilter filter) {
-        EnergyRanges.validate(filter.getStartDate(), filter.getEndDate(), filter.getGranularity());
+        TimeRanges.validate(filter.getStartDate(), filter.getEndDate(), filter.getGranularity());
         long deviceId = normalizeDeviceId(filter.getDeviceId());
-        EnergyGranularity granularity = EnergyRanges.normalize(filter.getGranularity());
+        TimeGranularity granularity = TimeRanges.normalize(filter.getGranularity());
         LocalDate start = filter.getStartDate();
         LocalDate end = filter.getEndDate();
 
