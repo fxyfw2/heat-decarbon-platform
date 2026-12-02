@@ -74,6 +74,13 @@ export const http = {
   },
   delete<T>(url: string, params?: Record<string, unknown>, config?: AxiosRequestConfig): Promise<T> {
     return request<T>({ ...config, url, method: 'delete', params })
+  },
+  /**
+   * 下载二进制内容（附件预览、文件导出）；错误响应仍由全局拦截器提示。
+   */
+  async getBlob(url: string, config?: AxiosRequestConfig): Promise<Blob> {
+    const response = await service.get<Blob>(url, { ...config, responseType: 'blob' })
+    return response.data
   }
 }
 

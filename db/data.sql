@@ -675,7 +675,10 @@ VALUES (1, NULL, 8, NULL, '压缩机排温传感器偶发跳变，待备件更�
 -- 未闭环超时 2 条（11-25、11-26 创建），其余未闭环工单时限在未来。
 -- 看板分布：待接单 1 / 处理中 2 / 待验收 1 / 已闭环 22；
 -- 来源分布：手动 14 / 健康预警 6 / 告警转工单 6。
--- 工单流转记录与附件由“工单流转与附件”票追加，本批只落主表。
+-- 工单流转记录：26 条创建 + 25 条接单 + 24 条提交验收 + 22 条闭环 +
+-- 4 条开始处理 + 1 条验收退回 = 102 条。其中 26 号工单演示一次“提交验收 →
+-- 退回 → 重新处理 → 再次提交”，其余已闭环工单按 创建→接单→提交→闭环 留痕。
+-- 附件不灌种子：附件目录为运行时本地文件，由上传接口生成，避免元数据指向不存在的文件。
 -- ---------------------------------------------------------------------
 INSERT INTO ops_work_order (id, order_no, device_id, device_name, order_source, title, description, status, priority, assignee, creator_id, creator_name, deadline, accept_time, finish_time, close_time, cost_hours, overdue_flag, remark, create_by, create_time, update_by, update_time, deleted)
 VALUES
@@ -705,3 +708,48 @@ VALUES
        (24, 'GD-20261124-001', 1, '循环泵机组 6#-1', 'MANUAL', '循环泵6#-1 季度保养', '季度例行保养，检查润滑油与联轴器', 'PROCESSING', 'LOW', '赵磊', 3, '李运维', '2026-12-05 18:00:00', '2026-11-24 15:30:00', NULL, NULL, NULL, 0, NULL, 3, '2026-11-24 14:30:00', 3, '2026-11-24 15:30:00', 0),
        (25, 'GD-20261125-001', 8, '高温热泵机组', 'HEALTH_WARNING', '高温热泵 冷凝器清洗', 'COP 连续三日低于阈值，清洗冷凝器并复测', 'PENDING', 'HIGH', '张伟', 2, '张值长', '2026-11-28 18:00:00', NULL, NULL, NULL, NULL, 1, NULL, 2, '2026-11-25 15:05:00', 2, '2026-11-25 15:05:00', 0),
        (26, 'GD-20261126-001', 17, '高温热泵机组（备用）', 'ALARM_CONVERT', '备用热泵 绝缘故障处理', '绝缘电阻偏低，已完成电缆更换，等待验收', 'PENDING_ACCEPTANCE', 'HIGH', '李强', 3, '李运维', '2026-11-30 12:00:00', '2026-11-26 16:40:00', '2026-11-26 21:40:00', NULL, NULL, 1, NULL, 3, '2026-11-26 15:40:00', 3, '2026-11-26 21:40:00', 0);
+
+INSERT INTO ops_work_order_flow (order_id, action, from_status, to_status, operator_id, operator_name, operate_time, remark, create_by, create_time, update_by, update_time, deleted)
+SELECT id, 'CREATE', NULL, 'PENDING', creator_id, creator_name, create_time, NULL,
+       creator_id, create_time, creator_id, create_time, 0
+FROM ops_work_order
+ORDER BY id;
+
+INSERT INTO ops_work_order_flow (order_id, action, from_status, to_status, operator_id, operator_name, operate_time, remark, create_by, create_time, update_by, update_time, deleted)
+SELECT id, 'ACCEPT', 'PENDING', 'PROCESSING', creator_id, creator_name, accept_time, NULL,
+       creator_id, accept_time, creator_id, accept_time, 0
+FROM ops_work_order
+WHERE accept_time IS NOT NULL
+ORDER BY id;
+
+-- 处理中的 23/24 与待验收的 26 演示“开始处理”动作；26 号在退回后还会再开始一次。
+INSERT INTO ops_work_order_flow (order_id, action, from_status, to_status, operator_id, operator_name, operate_time, remark, create_by, create_time, update_by, update_time, deleted)
+SELECT id, 'PROCESS', 'PROCESSING', 'PROCESSING', 3, '李运维',
+       DATE_ADD(accept_time, INTERVAL 30 MINUTE), '到场检查并开始处理',
+       3, DATE_ADD(accept_time, INTERVAL 30 MINUTE), 3, DATE_ADD(accept_time, INTERVAL 30 MINUTE), 0
+FROM ops_work_order
+WHERE id IN (23, 24, 26)
+  AND accept_time IS NOT NULL;
+
+INSERT INTO ops_work_order_flow (order_id, action, from_status, to_status, operator_id, operator_name, operate_time, remark, create_by, create_time, update_by, update_time, deleted)
+SELECT id, 'SUBMIT', 'PROCESSING', 'PENDING_ACCEPTANCE', creator_id, creator_name, finish_time, NULL,
+       creator_id, finish_time, creator_id, finish_time, 0
+FROM ops_work_order
+WHERE finish_time IS NOT NULL
+ORDER BY id;
+
+INSERT INTO ops_work_order_flow (order_id, action, from_status, to_status, operator_id, operator_name, operate_time, remark, create_by, create_time, update_by, update_time, deleted)
+SELECT id, 'CLOSE', 'PENDING_ACCEPTANCE', 'CLOSED', creator_id, creator_name, close_time,
+       CONCAT('验收通过，处理耗时 ', cost_hours, ' 小时'),
+       creator_id, close_time, creator_id, close_time, 0
+FROM ops_work_order
+WHERE status = 'CLOSED'
+ORDER BY id;
+
+INSERT INTO ops_work_order_flow (order_id, action, from_status, to_status, operator_id, operator_name, operate_time, remark, create_by, create_time, update_by, update_time, deleted)
+VALUES (26, 'SUBMIT', 'PROCESSING', 'PENDING_ACCEPTANCE', 3, '李运维', '2026-11-26 18:40:00',
+        '绝缘电阻已复测，申请验收', 3, '2026-11-26 18:40:00', 3, '2026-11-26 18:40:00', 0),
+       (26, 'REJECT', 'PENDING_ACCEPTANCE', 'PROCESSING', 3, '李运维', '2026-11-26 19:30:00',
+        '绝缘电阻复测仍低于 1MΩ，退回补充干燥处理后重测', 3, '2026-11-26 19:30:00', 3, '2026-11-26 19:30:00', 0),
+       (26, 'PROCESS', 'PROCESSING', 'PROCESSING', 3, '李运维', '2026-11-26 20:10:00',
+        '完成补充干燥处理，重新复测', 3, '2026-11-26 20:10:00', 3, '2026-11-26 20:10:00', 0);

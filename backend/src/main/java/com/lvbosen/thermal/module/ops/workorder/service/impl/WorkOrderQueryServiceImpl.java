@@ -9,11 +9,18 @@ import com.lvbosen.thermal.module.device.mapper.DevDeviceMapper;
 import com.lvbosen.thermal.module.device.vo.DeviceOptionVO;
 import com.lvbosen.thermal.module.ops.workorder.dto.WorkOrderQuery;
 import com.lvbosen.thermal.module.ops.workorder.entity.OpsWorkOrder;
+import com.lvbosen.thermal.module.ops.workorder.entity.OpsWorkOrderAttachment;
+import com.lvbosen.thermal.module.ops.workorder.entity.OpsWorkOrderFlow;
 import com.lvbosen.thermal.module.ops.workorder.enums.WorkOrderSource;
+import com.lvbosen.thermal.module.ops.workorder.mapper.OpsWorkOrderAttachmentMapper;
+import com.lvbosen.thermal.module.ops.workorder.mapper.OpsWorkOrderFlowMapper;
 import com.lvbosen.thermal.module.ops.workorder.mapper.OpsWorkOrderMapper;
 import com.lvbosen.thermal.module.ops.workorder.service.WorkOrderQueryService;
 import com.lvbosen.thermal.module.ops.workorder.support.WorkOrderStatsRow;
 import com.lvbosen.thermal.module.ops.workorder.support.WorkOrderViewConverter;
+import com.lvbosen.thermal.module.ops.workorder.vo.WorkOrderAttachmentVO;
+import com.lvbosen.thermal.module.ops.workorder.vo.WorkOrderDetailVO;
+import com.lvbosen.thermal.module.ops.workorder.vo.WorkOrderFlowVO;
 import com.lvbosen.thermal.module.ops.workorder.vo.WorkOrderStatsVO;
 import com.lvbosen.thermal.module.ops.workorder.vo.WorkOrderVO;
 import lombok.RequiredArgsConstructor;
@@ -33,7 +40,8 @@ import java.util.Locale;
  *
  * <p>看板返回来源筛选后的全部工单，列头计数与卡片由前端基于同一份数据计算，天然一致。
  * 统计月取当前自然月；当前月没有工单时回退到最新工单所在月，避免演示种子截止后
- * 四项统计长期为 0（与运行总览的统计锚点口径一致）。</p>
+ * 四项统计长期为 0（与运行总览的统计锚点口径一致）。超时在看板与统计中按
+ * 要求完成时间与当前时刻实时判定，不依赖快照字段。</p>
  */
 @Service
 @RequiredArgsConstructor
@@ -45,6 +53,10 @@ public class WorkOrderQueryServiceImpl implements WorkOrderQueryService {
 
     private final OpsWorkOrderMapper workOrderMapper;
 
+    private final OpsWorkOrderFlowMapper flowMapper;
+
+    private final OpsWorkOrderAttachmentMapper attachmentMapper;
+
     private final DevDeviceMapper deviceMapper;
 
     @Override
@@ -54,23 +66,52 @@ public class WorkOrderQueryServiceImpl implements WorkOrderQueryService {
         wrapper.eq(source != null, OpsWorkOrder::getOrderSource, source == null ? null : source.name())
                 .orderByDesc(OpsWorkOrder::getCreateTime)
                 .orderByDesc(OpsWorkOrder::getId);
+        LocalDateTime now = LocalDateTime.now();
         return workOrderMapper.selectList(wrapper).stream()
-                .map(WorkOrderViewConverter::toVO)
+                .map(entity -> WorkOrderViewConverter.toVO(entity, now))
                 .toList();
+    }
+
+    @Override
+    public WorkOrderDetailVO getDetail(Long id) {
+        OpsWorkOrder entity = workOrderMapper.selectById(id);
+        if (entity == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "工单不存在");
+        }
+        WorkOrderDetailVO detail = WorkOrderViewConverter.toDetail(entity, LocalDateTime.now());
+        List<WorkOrderFlowVO> flows = flowMapper.selectList(Wrappers.<OpsWorkOrderFlow>lambdaQuery()
+                        .eq(OpsWorkOrderFlow::getOrderId, id)
+                        .orderByAsc(OpsWorkOrderFlow::getOperateTime)
+                        .orderByAsc(OpsWorkOrderFlow::getId))
+                .stream()
+                .map(WorkOrderViewConverter::toFlowVO)
+                .toList();
+        List<WorkOrderAttachmentVO> attachments = attachmentMapper.selectList(
+                        Wrappers.<OpsWorkOrderAttachment>lambdaQuery()
+                                .eq(OpsWorkOrderAttachment::getOrderId, id)
+                                .orderByDesc(OpsWorkOrderAttachment::getUploadTime)
+                                .orderByDesc(OpsWorkOrderAttachment::getId))
+                .stream()
+                .map(WorkOrderViewConverter::toAttachmentVO)
+                .toList();
+        detail.setFlows(flows);
+        detail.setAttachments(attachments);
+        return detail;
     }
 
     @Override
     public WorkOrderStatsVO stats() {
         LocalDate currentMonth = LocalDate.now().withDayOfMonth(1);
         LocalDate month = currentMonth;
-        WorkOrderStatsRow row = selectStats(currentMonth);
+        LocalDateTime now = LocalDateTime.now();
+        WorkOrderStatsRow row = selectStats(currentMonth, now);
         if (row.getMonthTotal() == 0) {
             LocalDateTime latest = workOrderMapper.selectLatestCreateTime();
             if (latest != null) {
                 LocalDate latestMonth = latest.toLocalDate().withDayOfMonth(1);
                 if (!latestMonth.equals(currentMonth)) {
                     month = latestMonth;
-                    row = selectStats(month);
+                    row = selectStats(month, now);
                 }
             }
         }
@@ -99,10 +140,10 @@ public class WorkOrderQueryServiceImpl implements WorkOrderQueryService {
         }).toList();
     }
 
-    private WorkOrderStatsRow selectStats(LocalDate month) {
+    private WorkOrderStatsRow selectStats(LocalDate month, LocalDateTime now) {
         LocalDateTime monthStart = month.atStartOfDay();
         LocalDateTime monthEnd = month.plusMonths(1).atStartOfDay();
-        WorkOrderStatsRow row = workOrderMapper.selectStats(monthStart, monthEnd);
+        WorkOrderStatsRow row = workOrderMapper.selectStats(monthStart, monthEnd, now);
         return row == null ? new WorkOrderStatsRow() : row;
     }
 

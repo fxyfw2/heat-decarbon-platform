@@ -41,6 +41,7 @@
             v-for="record in column.records"
             :key="record.id"
             :record="record"
+            @select="openDetail(record)"
           />
           <div v-if="column.records.length === 0" class="workorder-column__empty">
             {{ column.emptyText }}
@@ -54,6 +55,13 @@
       :loading="createSaving"
       :devices="devices"
       @confirm="submitCreate"
+    />
+
+    <WorkOrderDetailDrawer
+      v-model="detailVisible"
+      :order-id="activeOrderId"
+      :can-manage="canManage"
+      @changed="handleDetailChanged"
     />
   </section>
 </template>
@@ -69,6 +77,7 @@ import { Plus } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import WorkOrderCard from '@/views/ops/workorder/components/WorkOrderCard.vue'
 import WorkOrderCreateDialog from '@/views/ops/workorder/components/WorkOrderCreateDialog.vue'
+import WorkOrderDetailDrawer from '@/views/ops/workorder/components/WorkOrderDetailDrawer.vue'
 import WorkOrderStatsCards from '@/views/ops/workorder/components/WorkOrderStatsCards.vue'
 import {
   createWorkOrder,
@@ -124,6 +133,8 @@ const stats = ref<WorkOrderStats>({
 const devices = ref<DeviceOption[]>([])
 const createDialogVisible = ref(false)
 const createSaving = ref(false)
+const detailVisible = ref(false)
+const activeOrderId = ref<number | null>(null)
 
 const columns = computed(() => COLUMN_DEFS.map((column) => ({
   ...column,
@@ -169,6 +180,15 @@ function openCreate(): void {
     return
   }
   createDialogVisible.value = true
+}
+
+function openDetail(record: WorkOrderRecord): void {
+  activeOrderId.value = record.id
+  detailVisible.value = true
+}
+
+async function handleDetailChanged(): Promise<void> {
+  await Promise.all([loadBoard(), loadStats()])
 }
 
 async function submitCreate(payload: WorkOrderCreatePayload): Promise<void> {

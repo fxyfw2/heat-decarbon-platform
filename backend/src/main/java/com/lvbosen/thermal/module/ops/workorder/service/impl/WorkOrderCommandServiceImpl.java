@@ -1,5 +1,6 @@
 package com.lvbosen.thermal.module.ops.workorder.service.impl;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.lvbosen.thermal.common.api.ErrorCode;
 import com.lvbosen.thermal.common.exception.BusinessException;
 import com.lvbosen.thermal.common.security.LoginUser;
@@ -8,12 +9,18 @@ import com.lvbosen.thermal.module.device.entity.DevDevice;
 import com.lvbosen.thermal.module.device.mapper.DevDeviceMapper;
 import com.lvbosen.thermal.module.ops.workorder.dto.WorkOrderCreateRequest;
 import com.lvbosen.thermal.module.ops.workorder.entity.OpsWorkOrder;
+import com.lvbosen.thermal.module.ops.workorder.entity.OpsWorkOrderFlow;
+import com.lvbosen.thermal.module.ops.workorder.enums.WorkOrderFlowAction;
 import com.lvbosen.thermal.module.ops.workorder.enums.WorkOrderPriority;
 import com.lvbosen.thermal.module.ops.workorder.enums.WorkOrderSource;
 import com.lvbosen.thermal.module.ops.workorder.enums.WorkOrderStatus;
+import com.lvbosen.thermal.module.ops.workorder.mapper.OpsWorkOrderFlowMapper;
 import com.lvbosen.thermal.module.ops.workorder.mapper.OpsWorkOrderMapper;
 import com.lvbosen.thermal.module.ops.workorder.service.WorkOrderCommandService;
+import com.lvbosen.thermal.module.ops.workorder.service.WorkOrderQueryService;
+import com.lvbosen.thermal.module.ops.workorder.support.WorkOrderOverdue;
 import com.lvbosen.thermal.module.ops.workorder.support.WorkOrderViewConverter;
+import com.lvbosen.thermal.module.ops.workorder.vo.WorkOrderDetailVO;
 import com.lvbosen.thermal.module.ops.workorder.vo.WorkOrderVO;
 import com.lvbosen.thermal.module.system.service.OperationLogService;
 import lombok.RequiredArgsConstructor;
@@ -22,6 +29,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -32,6 +42,9 @@ import java.util.Locale;
  *
  * <p>单号按当日已有最大流水 +1 生成；单实例演示下不存在并发争用，
  * 库表唯一键作为最后一道兜底，重复时由全局异常处理返回业务错误。</p>
+ *
+ * <p>状态推进使用条件更新：只有当前状态符合动作前置状态才命中，
+ * 重复点击或并发请求只有一次生效；每次动作都写流转记录与操作日志。</p>
  */
 @Slf4j
 @Service
@@ -46,9 +59,15 @@ public class WorkOrderCommandServiceImpl implements WorkOrderCommandService {
 
     private static final DateTimeFormatter ORDER_DATE = DateTimeFormatter.BASIC_ISO_DATE;
 
+    private static final int REMARK_MAX_LENGTH = 500;
+
     private final OpsWorkOrderMapper workOrderMapper;
 
+    private final OpsWorkOrderFlowMapper flowMapper;
+
     private final DevDeviceMapper deviceMapper;
+
+    private final WorkOrderQueryService workOrderQueryService;
 
     private final OperationLogService operationLogService;
 
@@ -80,13 +99,202 @@ public class WorkOrderCommandServiceImpl implements WorkOrderCommandService {
         entity.setDeadline(request.getDeadline());
         entity.setOverdueFlag(0);
         workOrderMapper.insert(entity);
+        recordFlow(entity, WorkOrderFlowAction.CREATE, null, WorkOrderStatus.PENDING, now, "手动建单");
 
         operationLogService.recordSuccess(LOG_MODULE, ACTION_CREATE,
                 "工单 " + entity.getOrderNo() + "，设备 " + device.getDeviceName()
                         + "，负责人 " + entity.getAssignee());
         log.info("手动建单：orderNo={}, deviceId={}, assignee={}",
                 entity.getOrderNo(), device.getId(), entity.getAssignee());
-        return WorkOrderViewConverter.toVO(entity);
+        return WorkOrderViewConverter.toVO(entity, now);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public WorkOrderDetailVO accept(Long id, String remark) {
+        OpsWorkOrder order = requireOrder(id);
+        LocalDateTime now = LocalDateTime.now();
+        Long userId = SecurityUtils.getUserId();
+        int updated = workOrderMapper.update(null, Wrappers.<OpsWorkOrder>lambdaUpdate()
+                .eq(OpsWorkOrder::getId, id)
+                .eq(OpsWorkOrder::getStatus, WorkOrderStatus.PENDING.name())
+                .set(OpsWorkOrder::getStatus, WorkOrderStatus.PROCESSING.name())
+                .set(OpsWorkOrder::getAcceptTime, now)
+                .set(OpsWorkOrder::getOverdueFlag,
+                        overdueFlag(WorkOrderStatus.PROCESSING, order.getDeadline(), now))
+                .set(OpsWorkOrder::getUpdateBy, userId)
+                .set(OpsWorkOrder::getUpdateTime, now));
+        ensureTransition(updated, "仅待接单工单可以接单");
+        recordFlow(order, WorkOrderFlowAction.ACCEPT, WorkOrderStatus.PENDING,
+                WorkOrderStatus.PROCESSING, now, remark);
+        operationLogService.recordSuccess(LOG_MODULE, "工单接单",
+                "工单 " + order.getOrderNo() + withRemark(remark));
+        log.info("工单接单：orderNo={}", order.getOrderNo());
+        return workOrderQueryService.getDetail(id);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public WorkOrderDetailVO process(Long id, String remark) {
+        OpsWorkOrder order = requireOrder(id);
+        if (!WorkOrderStatus.PROCESSING.name().equals(order.getStatus())) {
+            throw new BusinessException(ErrorCode.BUSINESS_ERROR, "仅处理中的工单可以开始处理");
+        }
+        OpsWorkOrderFlow latest = flowMapper.selectLatest(id);
+        if (latest != null && WorkOrderFlowAction.PROCESS.name().equals(latest.getAction())) {
+            throw new BusinessException(ErrorCode.BUSINESS_ERROR, "该工单已开始处理，请勿重复操作");
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        Long userId = SecurityUtils.getUserId();
+        int updated = workOrderMapper.update(null, Wrappers.<OpsWorkOrder>lambdaUpdate()
+                .eq(OpsWorkOrder::getId, id)
+                .eq(OpsWorkOrder::getStatus, WorkOrderStatus.PROCESSING.name())
+                .set(OpsWorkOrder::getOverdueFlag,
+                        overdueFlag(WorkOrderStatus.PROCESSING, order.getDeadline(), now))
+                .set(OpsWorkOrder::getUpdateBy, userId)
+                .set(OpsWorkOrder::getUpdateTime, now));
+        ensureTransition(updated, "工单状态已变化，请刷新后重试");
+        recordFlow(order, WorkOrderFlowAction.PROCESS, WorkOrderStatus.PROCESSING,
+                WorkOrderStatus.PROCESSING, now, remark);
+        operationLogService.recordSuccess(LOG_MODULE, "工单开始处理",
+                "工单 " + order.getOrderNo() + withRemark(remark));
+        log.info("工单开始处理：orderNo={}", order.getOrderNo());
+        return workOrderQueryService.getDetail(id);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public WorkOrderDetailVO submit(Long id, String remark) {
+        OpsWorkOrder order = requireOrder(id);
+        LocalDateTime now = LocalDateTime.now();
+        Long userId = SecurityUtils.getUserId();
+        int updated = workOrderMapper.update(null, Wrappers.<OpsWorkOrder>lambdaUpdate()
+                .eq(OpsWorkOrder::getId, id)
+                .eq(OpsWorkOrder::getStatus, WorkOrderStatus.PROCESSING.name())
+                .set(OpsWorkOrder::getStatus, WorkOrderStatus.PENDING_ACCEPTANCE.name())
+                .set(OpsWorkOrder::getFinishTime, now)
+                .set(OpsWorkOrder::getOverdueFlag,
+                        overdueFlag(WorkOrderStatus.PENDING_ACCEPTANCE, order.getDeadline(), now))
+                .set(OpsWorkOrder::getUpdateBy, userId)
+                .set(OpsWorkOrder::getUpdateTime, now));
+        ensureTransition(updated, "仅处理中的工单可以提交验收");
+        recordFlow(order, WorkOrderFlowAction.SUBMIT, WorkOrderStatus.PROCESSING,
+                WorkOrderStatus.PENDING_ACCEPTANCE, now, remark);
+        operationLogService.recordSuccess(LOG_MODULE, "提交工单验收",
+                "工单 " + order.getOrderNo() + withRemark(remark));
+        log.info("工单提交验收：orderNo={}", order.getOrderNo());
+        return workOrderQueryService.getDetail(id);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public WorkOrderDetailVO close(Long id, String remark) {
+        OpsWorkOrder order = requireOrder(id);
+        LocalDateTime now = LocalDateTime.now();
+        Long userId = SecurityUtils.getUserId();
+        BigDecimal costHours = calculateCostHours(order, now);
+        int updated = workOrderMapper.update(null, Wrappers.<OpsWorkOrder>lambdaUpdate()
+                .eq(OpsWorkOrder::getId, id)
+                .eq(OpsWorkOrder::getStatus, WorkOrderStatus.PENDING_ACCEPTANCE.name())
+                .set(OpsWorkOrder::getStatus, WorkOrderStatus.CLOSED.name())
+                .set(OpsWorkOrder::getCloseTime, now)
+                .set(OpsWorkOrder::getCostHours, costHours)
+                .set(OpsWorkOrder::getOverdueFlag, 0)
+                .set(OpsWorkOrder::getUpdateBy, userId)
+                .set(OpsWorkOrder::getUpdateTime, now));
+        ensureTransition(updated, "仅待验收的工单可以验收闭环");
+        recordFlow(order, WorkOrderFlowAction.CLOSE, WorkOrderStatus.PENDING_ACCEPTANCE,
+                WorkOrderStatus.CLOSED, now, remark);
+        operationLogService.recordSuccess(LOG_MODULE, "工单验收闭环",
+                "工单 " + order.getOrderNo() + "，处理耗时 " + costHours + " 小时"
+                        + withRemark(remark));
+        log.info("工单验收闭环：orderNo={}, costHours={}", order.getOrderNo(), costHours);
+        return workOrderQueryService.getDetail(id);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public WorkOrderDetailVO reject(Long id, String remark) {
+        OpsWorkOrder order = requireOrder(id);
+        String reason = normalizeRemark(remark);
+        if (reason == null) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "请填写退回原因");
+        }
+        LocalDateTime now = LocalDateTime.now();
+        Long userId = SecurityUtils.getUserId();
+        int updated = workOrderMapper.update(null, Wrappers.<OpsWorkOrder>lambdaUpdate()
+                .eq(OpsWorkOrder::getId, id)
+                .eq(OpsWorkOrder::getStatus, WorkOrderStatus.PENDING_ACCEPTANCE.name())
+                .set(OpsWorkOrder::getStatus, WorkOrderStatus.PROCESSING.name())
+                .set(OpsWorkOrder::getFinishTime, null)
+                .set(OpsWorkOrder::getOverdueFlag,
+                        overdueFlag(WorkOrderStatus.PROCESSING, order.getDeadline(), now))
+                .set(OpsWorkOrder::getUpdateBy, userId)
+                .set(OpsWorkOrder::getUpdateTime, now));
+        ensureTransition(updated, "仅待验收的工单可以退回");
+        recordFlow(order, WorkOrderFlowAction.REJECT, WorkOrderStatus.PENDING_ACCEPTANCE,
+                WorkOrderStatus.PROCESSING, now, reason);
+        operationLogService.recordSuccess(LOG_MODULE, "工单验收退回",
+                "工单 " + order.getOrderNo() + "，原因：" + reason);
+        log.info("工单验收退回：orderNo={}, reason={}", order.getOrderNo(), reason);
+        return workOrderQueryService.getDetail(id);
+    }
+
+    private OpsWorkOrder requireOrder(Long id) {
+        OpsWorkOrder order = workOrderMapper.selectById(id);
+        if (order == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "工单不存在");
+        }
+        return order;
+    }
+
+    private void recordFlow(OpsWorkOrder order, WorkOrderFlowAction action,
+                            WorkOrderStatus fromStatus, WorkOrderStatus toStatus,
+                            LocalDateTime operateTime, String remark) {
+        OpsWorkOrderFlow flow = new OpsWorkOrderFlow();
+        flow.setOrderId(order.getId());
+        flow.setAction(action.name());
+        flow.setFromStatus(fromStatus == null ? null : fromStatus.name());
+        flow.setToStatus(toStatus == null ? null : toStatus.name());
+        flow.setOperatorId(SecurityUtils.getUserId());
+        flow.setOperatorName(currentUserName());
+        flow.setOperateTime(operateTime);
+        flow.setRemark(normalizeRemark(remark));
+        flowMapper.insert(flow);
+    }
+
+    private static void ensureTransition(int updated, String message) {
+        if (updated == 0) {
+            throw new BusinessException(ErrorCode.BUSINESS_ERROR, message);
+        }
+    }
+
+    private static int overdueFlag(WorkOrderStatus status, LocalDateTime deadline, LocalDateTime now) {
+        return WorkOrderOverdue.isOverdue(status.name(), deadline, now) ? 1 : 0;
+    }
+
+    private static BigDecimal calculateCostHours(OpsWorkOrder order, LocalDateTime closeTime) {
+        LocalDateTime start = order.getAcceptTime() != null ? order.getAcceptTime() : order.getCreateTime();
+        if (start == null || closeTime.isBefore(start)) {
+            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        }
+        long minutes = Duration.between(start, closeTime).toMinutes();
+        return BigDecimal.valueOf(minutes)
+                .divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP);
+    }
+
+    private static String normalizeRemark(String remark) {
+        if (!StringUtils.hasText(remark)) {
+            return null;
+        }
+        String trimmed = remark.trim();
+        return trimmed.length() > REMARK_MAX_LENGTH ? trimmed.substring(0, REMARK_MAX_LENGTH) : trimmed;
+    }
+
+    private static String withRemark(String remark) {
+        String normalized = normalizeRemark(remark);
+        return normalized == null ? "" : "，备注：" + normalized;
     }
 
     private String nextOrderNo(LocalDate date) {

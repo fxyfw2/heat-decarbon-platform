@@ -15,6 +15,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 /**
  * 全局异常处理：把异常收敛为统一响应体，并按错误码映射 HTTP 状态。
@@ -70,6 +71,16 @@ public class GlobalExceptionHandler {
         log.warn("请求参数解析失败：{}", ex.getMessage());
         return ResponseEntity.status(ErrorCode.PARAM_INVALID.getHttpStatus())
                 .body(Result.error(ErrorCode.PARAM_INVALID));
+    }
+
+    /**
+     * 超过 Servlet 容器 multipart 上限时收敛为参数错误，避免落到兜底 500。
+     */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<Result<Void>> handleMaxUploadSize(MaxUploadSizeExceededException ex) {
+        log.warn("上传文件超过容器限制：{}", ex.getMessage());
+        return ResponseEntity.status(ErrorCode.PARAM_INVALID.getHttpStatus())
+                .body(Result.error(ErrorCode.PARAM_INVALID, "上传文件过大，请压缩后重试"));
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)

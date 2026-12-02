@@ -8,6 +8,12 @@
         'workorder-card--overdue': record.overdue
       }
     ]"
+    role="button"
+    tabindex="0"
+    :aria-label="`查看工单 ${record.orderNo} 详情`"
+    @click="emit('select')"
+    @keydown.enter.prevent="emit('select')"
+    @keydown.space.prevent="emit('select')"
   >
     <header class="workorder-card__head">
       <span class="workorder-card__no">{{ record.orderNo }}</span>
@@ -53,13 +59,17 @@
 <script setup lang="ts">
 /**
  * 看板工单卡片：编号、来源、优先级、标题、设备、描述、负责人、耗时与创建时间。
- * 未闭环且超时的工单使用红色描边与“超时”标签提示。
+ * 未闭环且超时的工单使用红色描边与“超时”标签提示；点击或回车打开详情抽屉。
  */
 import { computed } from 'vue'
 import type { WorkOrderRecord } from '@/types/workorder'
 
 const props = defineProps<{
   record: WorkOrderRecord
+}>()
+
+const emit = defineEmits<{
+  select: []
 }>()
 
 const sourceTagType = computed<'' | 'primary' | 'success' | 'warning' | 'danger' | 'info'>(() => {
@@ -84,7 +94,13 @@ const sourceTagType = computed<'' | 'primary' | 'success' | 'warning' | 'danger'
   border-left: 3px solid var(--td-color-primary);
   border-radius: var(--td-radius-md);
   background: var(--td-color-bg-card);
+  cursor: pointer;
   transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.workorder-card:focus-visible {
+  outline: 2px solid var(--td-color-primary);
+  outline-offset: 2px;
 }
 
 .workorder-card:hover {

@@ -26,8 +26,8 @@ public interface OpsWorkOrderMapper extends BaseMapper<OpsWorkOrder> {
     LocalDateTime selectLatestCreateTime();
 
     /**
-     * 统计月工单数、闭环数与闭环平均耗时；超时数统计全部未闭环工单，不按月份截断。
-     * 空表时计数为 0、平均值为 null。
+     * 统计月工单数、闭环数与闭环平均耗时；超时数统计全部未闭环且已到时限的工单，
+     * 不按月份截断，也不依赖 overdue_flag 快照。空表时计数为 0、平均值为 null。
      */
     @Select("""
             SELECT COUNT(*) AS monthTotal,
@@ -37,15 +37,17 @@ public interface OpsWorkOrderMapper extends BaseMapper<OpsWorkOrder> {
                    (SELECT COUNT(*)
                     FROM ops_work_order overdue
                     WHERE overdue.deleted = 0
-                      AND overdue.overdue_flag = 1
-                      AND overdue.status <> 'CLOSED') AS overdueCount
+                      AND overdue.status <> 'CLOSED'
+                      AND overdue.deadline IS NOT NULL
+                      AND overdue.deadline <= #{now}) AS overdueCount
             FROM ops_work_order
             WHERE deleted = 0
               AND create_time >= #{monthStart}
               AND create_time < #{monthEnd}
             """)
     WorkOrderStatsRow selectStats(@Param("monthStart") LocalDateTime monthStart,
-                                  @Param("monthEnd") LocalDateTime monthEnd);
+                                  @Param("monthEnd") LocalDateTime monthEnd,
+                                  @Param("now") LocalDateTime now);
 
     /**
      * 当日前缀下的最大流水号；按数字后缀取最大值，避免超过 999 后字符串比较失真。
