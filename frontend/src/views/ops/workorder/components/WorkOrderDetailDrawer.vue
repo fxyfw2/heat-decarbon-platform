@@ -117,7 +117,7 @@
             <div class="attachment-toolbar">
               <el-upload
                 action="#"
-                accept=".jpg,.jpeg,.png,.webp,.gif,.pdf"
+                :accept="WORK_ORDER_ATTACHMENT_ACCEPT"
                 :show-file-list="false"
                 :before-upload="beforeUpload"
                 :http-request="handleUpload"
@@ -127,7 +127,7 @@
                   上传附件
                 </el-button>
               </el-upload>
-              <span class="attachment-toolbar__hint">支持 JPG/PNG/WEBP/GIF/PDF，单个不超过 10 MB</span>
+              <span class="attachment-toolbar__hint">{{ WORK_ORDER_ATTACHMENT_HINT }}</span>
             </div>
 
             <ul v-if="detail.attachments.length" class="attachment-list">
@@ -198,6 +198,14 @@ import type {
   WorkOrderPriorityCode,
   WorkOrderStatusCode
 } from '@/types/workorder'
+import {
+  WORK_ORDER_ATTACHMENT_ACCEPT,
+  WORK_ORDER_ATTACHMENT_EXTENSIONS,
+  WORK_ORDER_ATTACHMENT_HINT,
+  WORK_ORDER_ATTACHMENT_MAX_BYTES,
+  WORK_ORDER_ATTACHMENT_SIZE_MESSAGE,
+  WORK_ORDER_ATTACHMENT_TYPE_MESSAGE
+} from '@/config/workorder'
 
 type ActionKey = 'accept' | 'process' | 'submit' | 'close' | 'reject'
 
@@ -208,9 +216,6 @@ const ACTION_LABELS: Record<ActionKey, string> = {
   close: '验收闭环',
   reject: '验收退回'
 }
-
-const ALLOWED_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'pdf']
-const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
 
 const props = defineProps<{
   modelValue: boolean
@@ -359,12 +364,12 @@ function callAction(action: ActionKey, remark?: string): Promise<WorkOrderDetail
 function beforeUpload(file: UploadRawFile): boolean {
   const name = file.name.toLowerCase()
   const extension = name.includes('.') ? name.slice(name.lastIndexOf('.') + 1) : ''
-  if (!ALLOWED_EXTENSIONS.includes(extension)) {
-    ElMessage.warning('仅支持 JPG/PNG/WEBP/GIF/PDF 格式的附件')
+  if (!WORK_ORDER_ATTACHMENT_EXTENSIONS.includes(extension)) {
+    ElMessage.warning(WORK_ORDER_ATTACHMENT_TYPE_MESSAGE)
     return false
   }
-  if (file.size > MAX_ATTACHMENT_BYTES) {
-    ElMessage.warning('附件大小不能超过 10 MB')
+  if (file.size > WORK_ORDER_ATTACHMENT_MAX_BYTES) {
+    ElMessage.warning(WORK_ORDER_ATTACHMENT_SIZE_MESSAGE)
     return false
   }
   return true

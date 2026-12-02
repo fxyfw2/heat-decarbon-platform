@@ -22,10 +22,6 @@ public final class WorkOrderViewConverter {
     private WorkOrderViewConverter() {
     }
 
-    public static WorkOrderVO toVO(OpsWorkOrder entity) {
-        return toVO(entity, LocalDateTime.now());
-    }
-
     public static WorkOrderVO toVO(OpsWorkOrder entity, LocalDateTime now) {
         WorkOrderVO vo = new WorkOrderVO();
         fill(vo, entity, now);
