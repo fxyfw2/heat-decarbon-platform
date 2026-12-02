@@ -400,8 +400,7 @@ async function previewAttachment(file: WorkOrderAttachmentRecord): Promise<void>
     const blob = await getWorkOrderAttachmentBlob(detail.value.id, file.id)
     revokePreview()
     previewUrl.value = URL.createObjectURL(blob)
-    previewIsImage.value = (file.fileType || '').startsWith('image/')
-      || /\.(jpe?g|png|webp|gif)$/i.test(file.fileName)
+    previewIsImage.value = isImageAttachment(file)
     previewName.value = file.fileName
     previewVisible.value = true
   } catch {

@@ -17,11 +17,26 @@ service.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   return config
 })
 
+/**
+ * 二进制请求（responseType: 'blob'）失败时，后端仍返回 JSON 错误外壳，需先按文本解析。
+ */
+async function parseBlobResult(blob: Blob): Promise<ApiResult<unknown> | undefined> {
+  if (!blob.type.includes('json')) {
+    return undefined
+  }
+  try {
+    return JSON.parse(await blob.text()) as ApiResult<unknown>
+  } catch {
+    return undefined
+  }
+}
+
 service.interceptors.response.use(
   (response) => response,
-  (error: AxiosError<ApiResult<unknown>>) => {
+  async (error: AxiosError<ApiResult<unknown> | Blob>) => {
     const status = error.response?.status
-    const result = error.response?.data
+    const raw = error.response?.data
+    const result = raw instanceof Blob ? await parseBlobResult(raw) : raw
     const message = result?.message || (status ? `请求失败（HTTP ${status}）` : '网络连接异常，请检查后端服务是否已启动')
     const isLoginRequest = Boolean(error.config?.url?.includes('/auth/login'))
     const silent = error.config?.silent === true

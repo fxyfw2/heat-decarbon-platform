@@ -23,7 +23,7 @@ public enum WorkOrderFlowAction {
     }
 
     /**
-     * 按枚举编码取中文标签；未知或空值原样返回。
+     * 按枚举编码取中文标签；空值返回空串，未知编码原样返回。
      */
     public static String labelOf(String code) {
         if (code == null || code.isBlank()) {
