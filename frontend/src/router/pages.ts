@@ -42,6 +42,7 @@ const TimeSharingEnergyView = () => import('@/views/analysis/TimeSharingEnergyVi
 const EnergyByDeviceView = () => import('@/views/analysis/EnergyByDeviceView.vue')
 const RunDataView = () => import('@/views/analysis/RunDataView.vue')
 const AlarmView = () => import('@/views/ops/alarm/AlarmView.vue')
+const WorkOrderView = () => import('@/views/ops/workorder/WorkOrderView.vue')
 const ForbiddenView = () => import('@/views/error/ForbiddenView.vue')
 const NotFoundView = () => import('@/views/error/NotFoundView.vue')
 
@@ -113,7 +114,7 @@ export const PAGE_ROUTES: RouteRecordRaw[] = [
   {
     path: 'ops/workorder',
     name: 'ops-workorder',
-    component: ModulePlaceholder,
+    component: WorkOrderView,
     meta: { title: '维保工单', permission: 'ops:workorder', module: 'ops', navOrder: 2 }
   },
   {
