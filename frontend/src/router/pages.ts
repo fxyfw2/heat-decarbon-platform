@@ -43,6 +43,7 @@ const EnergyByDeviceView = () => import('@/views/analysis/EnergyByDeviceView.vue
 const RunDataView = () => import('@/views/analysis/RunDataView.vue')
 const AlarmView = () => import('@/views/ops/alarm/AlarmView.vue')
 const WorkOrderView = () => import('@/views/ops/workorder/WorkOrderView.vue')
+const DeviceHealthView = () => import('@/views/ops/health/DeviceHealthView.vue')
 const ForbiddenView = () => import('@/views/error/ForbiddenView.vue')
 const NotFoundView = () => import('@/views/error/NotFoundView.vue')
 
@@ -120,7 +121,7 @@ export const PAGE_ROUTES: RouteRecordRaw[] = [
   {
     path: 'ops/health',
     name: 'ops-health',
-    component: ModulePlaceholder,
+    component: DeviceHealthView,
     meta: { title: '设备健康', permission: 'ops:health', module: 'ops', navOrder: 3 }
   },
   {

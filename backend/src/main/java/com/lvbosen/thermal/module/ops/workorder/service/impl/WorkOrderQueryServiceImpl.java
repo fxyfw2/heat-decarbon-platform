@@ -16,6 +16,7 @@ import com.lvbosen.thermal.module.ops.workorder.mapper.OpsWorkOrderAttachmentMap
 import com.lvbosen.thermal.module.ops.workorder.mapper.OpsWorkOrderFlowMapper;
 import com.lvbosen.thermal.module.ops.workorder.mapper.OpsWorkOrderMapper;
 import com.lvbosen.thermal.module.ops.workorder.service.WorkOrderQueryService;
+import com.lvbosen.thermal.module.ops.workorder.support.DeviceWorkOrderRow;
 import com.lvbosen.thermal.module.ops.workorder.support.WorkOrderStatsRow;
 import com.lvbosen.thermal.module.ops.workorder.support.WorkOrderViewConverter;
 import com.lvbosen.thermal.module.ops.workorder.vo.WorkOrderAttachmentVO;
@@ -32,8 +33,10 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * 维保工单查询实现。
@@ -140,8 +143,21 @@ public class WorkOrderQueryServiceImpl implements WorkOrderQueryService {
         }).toList();
     }
 
-    private WorkOrderStatsRow selectStats(LocalDate month, LocalDateTime now) {
-        LocalDateTime monthStart = month.atStartOfDay();
+    @Override
+    public Map<Long, String> openHealthOrderNos() {
+        Map<Long, String> result = new HashMap<>();
+        for (DeviceWorkOrderRow row : workOrderMapper.selectOpenHealthOrders()) {
+            result.putIfAbsent(row.getDeviceId(), row.getOrderNo());
+        }
+        return result;
+    }
+
+    @Override
+    public String findOpenHealthOrderNo(Long deviceId) {
+        return workOrderMapper.selectOpenOrderNo(deviceId, WorkOrderSource.HEALTH_WARNING.name());
+    }
+
+    private WorkOrderStatsRow selectStats(LocalDate month, LocalDateTime now) {        LocalDateTime monthStart = month.atStartOfDay();
         LocalDateTime monthEnd = month.plusMonths(1).atStartOfDay();
         WorkOrderStatsRow row = workOrderMapper.selectStats(monthStart, monthEnd, now);
         return row == null ? new WorkOrderStatsRow() : row;

@@ -636,12 +636,84 @@ VALUES (2026, 'SYSTEM_COP', '系统综合能效', NULL, 3.1000, 4.2000, 3.6600, 
        (2026, 'BOILER_EFFICIENCY', '电锅炉效率', NULL, 0.6500, 0.7500, 0.6930, '运行总览电锅炉效率对照', 0, NOW(), 0, NOW(), 0);
 
 -- ---------------------------------------------------------------------
--- 运行总览能效监测：关键机组最新一次健康评估的当前效率
--- 其余设备的评估行由设备健康票补齐；总览只取热泵主机与电锅炉主机
+-- 设备健康：评分规则与评估种子
+-- 权重与低分阈值按设备类型写入 ops_health_rule（参数配置），全局低分阈值
+-- health.low.score.threshold 已在通用参数中写入 70。
+-- 评估覆盖健康页四个类型共 11 台设备：热泵 2、锅炉 2（含辅机）、循环泵 6、余热回收 1。
+-- 数值与 HealthScoreCalculator 的公式一致：运行时长 25/20、启停 25、效率 30/25、
+-- 振动电流 20/30 加权；循环泵振动权重更高，故启停与电流偏高的 3#-1 落入低分。
+-- 低于 70 的 3#-1 与电极蒸汽锅炉用于演示置顶预警卡与一键转工单。
+-- 另按前 6 天生成历史行，供详情页趋势图展示；历史行只复制特征与分数，不写评分明细。
+-- current_value 按额定电流百分比记录，便于不同功率设备共用一套劣化判定。
 -- ---------------------------------------------------------------------
+INSERT INTO ops_health_rule (device_type_id, rule_name, runtime_weight, startstop_weight, efficiency_weight, vibration_weight, low_score_threshold, remaining_life_base_years, enabled, remark, create_by, create_time, update_by, update_time, deleted)
+VALUES (1, '热泵机组健康评分规则', 25.00, 25.00, 30.00, 20.00, 70.00, 15.00, 1, '效率劣化权重最高，其次为运行时长与启停', 0, NOW(), 0, NOW(), 0),
+       (2, '锅炉健康评分规则', 25.00, 25.00, 30.00, 20.00, 70.00, 15.00, 1, '电极蒸汽锅炉与辅机共用，重点看效率与振动', 0, NOW(), 0, NOW(), 0),
+       (3, '循环泵健康评分规则', 20.00, 25.00, 25.00, 30.00, 70.00, 12.00, 1, '振动电流权重最高，启停频繁的泵组更敏感', 0, NOW(), 0, NOW(), 0),
+       (4, '余热回收健康评分规则', 25.00, 25.00, 30.00, 20.00, 70.00, 15.00, 1, '换热面结垢与流量不足优先反映在效率与振动', 0, NOW(), 0, NOW(), 0);
+
 INSERT INTO ops_device_health (device_id, assess_date, health_score, efficiency_current, efficiency_rated, running_hours, start_stop_count, vibration, current_value, remaining_life_years, suggestion, low_score_warning, assess_detail, create_by, create_time, update_by, update_time, deleted)
-VALUES (7, '2026-11-30', 84.60, 0.6930, 0.7500, 18240.00, 286, 2.1000, 46.20, 12.80, '效率略低于额定值，建议检查电极与给水系统', 0, NULL, 0, NOW(), 0, NOW(), 0),
-       (8, '2026-11-30', 88.20, 4.4000, 4.6000, 19480.00, 198, 1.8000, 32.50, 13.20, 'COP 处于正常区间，建议按季度检查换热器', 0, NULL, 0, NOW(), 0, NOW(), 0);
+VALUES (1, '2026-11-30', 85.20, 0.8000, 0.8500, 19680.00, 18400, 3.2000, 78.0000, 8.3, '运行状态正常，建议按季度巡检，重点检查轴承、机械密封与叶轮。', 0,
+        JSON_OBJECT('runtimeScore', 81.28, 'startStopScore', 61.67, 'efficiencyScore', 94.12, 'vibrationScore', 100.00, 'runtimeWeight', 20.00, 'startStopWeight', 25.00, 'efficiencyWeight', 25.00, 'vibrationWeight', 30.00, 'degradation', '运行时长、启停次数、效率与振动电流均在正常区间，无明显劣化'),
+        0, NOW(), 0, NOW(), 0),
+       (2, '2026-11-30', 85.76, 0.8100, 0.8500, 19680.00, 17900, 3.3000, 79.0000, 8.4, '运行状态正常，建议与 6#-1 轮换运行以均衡磨损。', 0,
+        JSON_OBJECT('runtimeScore', 81.28, 'startStopScore', 62.71, 'efficiencyScore', 95.29, 'vibrationScore', 100.00, 'runtimeWeight', 20.00, 'startStopWeight', 25.00, 'efficiencyWeight', 25.00, 'vibrationWeight', 30.00, 'degradation', '运行时长、启停次数、效率与振动电流均在正常区间，无明显劣化'),
+        0, NOW(), 0, NOW(), 0),
+       (3, '2026-11-30', 67.89, 0.6800, 0.7800, 19680.00, 21000, 5.8000, 128.0000, 6.6, '健康分低于预警阈值，建议立即安排检修并复测关键特征，重点检查轴承、机械密封与叶轮。', 1,
+        JSON_OBJECT('runtimeScore', 81.28, 'startStopScore', 56.25, 'efficiencyScore', 87.18, 'vibrationScore', 52.59, 'runtimeWeight', 20.00, 'startStopWeight', 25.00, 'efficiencyWeight', 25.00, 'vibrationWeight', 30.00, 'degradation', '效率低于额定值 12.82%；振动 5.80 mm/s、电流负载 128.00% 偏离参考值，建议重点关注轴承、机械密封与叶轮。'),
+        0, NOW(), 0, NOW(), 0),
+       (4, '2026-11-30', 84.33, 0.7500, 0.8000, 19680.00, 19900, 3.8000, 88.0000, 8.2, '存在劣化趋势，建议列入本季检修计划，重点检查轴承、机械密封与叶轮。', 0,
+        JSON_OBJECT('runtimeScore', 81.28, 'startStopScore', 58.54, 'efficiencyScore', 93.75, 'vibrationScore', 100.00, 'runtimeWeight', 20.00, 'startStopWeight', 25.00, 'efficiencyWeight', 25.00, 'vibrationWeight', 30.00, 'degradation', '累计启停 19900 次，超出设计基线，建议重点关注轴承、机械密封与叶轮。'),
+        0, NOW(), 0, NOW(), 0),
+       (5, '2026-11-30', 86.07, 0.7400, 0.7800, 19680.00, 17100, 4.2000, 82.0000, 8.4, '运行状态正常，建议按季度巡检，重点检查轴承、机械密封与叶轮。', 0,
+        JSON_OBJECT('runtimeScore', 81.28, 'startStopScore', 64.38, 'efficiencyScore', 94.87, 'vibrationScore', 100.00, 'runtimeWeight', 20.00, 'startStopWeight', 25.00, 'efficiencyWeight', 25.00, 'vibrationWeight', 30.00, 'degradation', '运行时长、启停次数、效率与振动电流均在正常区间，无明显劣化'),
+        0, NOW(), 0, NOW(), 0),
+       (6, '2026-11-30', 85.90, 0.7300, 0.7800, 19680.00, 16800, 4.4000, 84.0000, 8.4, '运行状态正常，建议关注振动趋势并按计划保养。', 0,
+        JSON_OBJECT('runtimeScore', 81.28, 'startStopScore', 65.00, 'efficiencyScore', 93.59, 'vibrationScore', 100.00, 'runtimeWeight', 20.00, 'startStopWeight', 25.00, 'efficiencyWeight', 25.00, 'vibrationWeight', 30.00, 'degradation', '运行时长、启停次数、效率与振动电流均在正常区间，无明显劣化'),
+        0, NOW(), 0, NOW(), 0),
+       (7, '2026-11-30', 59.11, 0.6930, 0.7500, 18960.00, 11870, 8.5000, 77.0000, 7.6, '健康分低于预警阈值，建议立即安排检修并复测关键特征，重点检查电极、给水系统与振动。', 1,
+        JSON_OBJECT('runtimeScore', 85.57, 'startStopScore', 0.00, 'efficiencyScore', 92.40, 'vibrationScore', 50.00, 'runtimeWeight', 25.00, 'startStopWeight', 25.00, 'efficiencyWeight', 30.00, 'vibrationWeight', 20.00, 'degradation', '累计启停 11870 次，超出设计基线；效率低于额定值 7.60%；振动 8.50 mm/s、电流负载 77.00% 偏离参考值，建议重点关注电极、给水系统与振动。'),
+        0, NOW(), 0, NOW(), 0),
+       (8, '2026-11-30', 92.24, 4.4000, 4.6000, 19480.00, 198, 1.8000, 82.5000, 11.8, '运行状态正常，建议按季度巡检，重点检查换热器、冷媒量与压缩机。', 0,
+        JSON_OBJECT('runtimeScore', 85.18, 'startStopScore', 89.00, 'efficiencyScore', 95.65, 'vibrationScore', 100.00, 'runtimeWeight', 25.00, 'startStopWeight', 25.00, 'efficiencyWeight', 30.00, 'vibrationWeight', 20.00, 'degradation', '运行时长、启停次数、效率与振动电流均在正常区间，无明显劣化'),
+        0, NOW(), 0, NOW(), 0),
+       (9, '2026-11-30', 77.18, 0.7200, 0.8200, 18960.00, 3200, 4.2000, 86.7000, 9.9, '存在劣化趋势，建议列入本季检修计划，重点检查电极、给水系统与振动。', 0,
+        JSON_OBJECT('runtimeScore', 85.57, 'startStopScore', 64.44, 'efficiencyScore', 87.80, 'vibrationScore', 66.67, 'runtimeWeight', 25.00, 'startStopWeight', 25.00, 'efficiencyWeight', 30.00, 'vibrationWeight', 20.00, 'degradation', '效率低于额定值 12.20%；振动 4.20 mm/s、电流负载 86.70% 偏离参考值，建议重点关注电极、给水系统与振动。'),
+        0, NOW(), 0, NOW(), 0),
+       (10, '2026-11-30', 74.96, 0.6800, 0.7800, 19440.00, 3600, 4.6000, 94.0000, 9.6, '存在劣化趋势，建议列入本季检修计划，重点检查换热面积灰与水流量。', 0,
+        JSON_OBJECT('runtimeScore', 85.21, 'startStopScore', 40.00, 'efficiencyScore', 87.18, 'vibrationScore', 87.50, 'runtimeWeight', 25.00, 'startStopWeight', 25.00, 'efficiencyWeight', 30.00, 'vibrationWeight', 20.00, 'degradation', '累计启停 3600 次，超出设计基线；效率低于额定值 12.82%，建议重点关注换热面积灰与水流量。'),
+        0, NOW(), 0, NOW(), 0),
+       (17, '2026-11-30', 80.53, 4.1000, 4.6000, 19480.00, 900, 3.0000, 0.0000, 10.3, '存在劣化趋势，建议列入本季检修计划，重点检查换热器、冷媒量与压缩机。', 0,
+        JSON_OBJECT('runtimeScore', 85.18, 'startStopScore', 50.00, 'efficiencyScore', 89.13, 'vibrationScore', 100.00, 'runtimeWeight', 25.00, 'startStopWeight', 25.00, 'efficiencyWeight', 30.00, 'vibrationWeight', 20.00, 'degradation', '累计启停 900 次，超出设计基线；效率低于额定值 10.87%，建议重点关注换热器、冷媒量与压缩机。'),
+        0, NOW(), 0, NOW(), 0);
+
+-- 前 6 天历史评估：分数随日期回退略高，运行时长与启停次数略低，
+-- 用于详情页趋势；评分明细留空，详情页按最新行明细或特征快照展示。
+INSERT INTO ops_device_health (device_id, assess_date, health_score, efficiency_current, efficiency_rated, running_hours, start_stop_count, vibration, current_value, remaining_life_years, suggestion, low_score_warning, assess_detail, create_by, create_time, update_by, update_time, deleted)
+SELECT h.device_id,
+       DATE_SUB(h.assess_date, INTERVAL d.n DAY),
+       LEAST(99.00, h.health_score + d.n * 0.50),
+       h.efficiency_current,
+       h.efficiency_rated,
+       GREATEST(0, h.running_hours - d.n * 24),
+       GREATEST(0, h.start_stop_count - d.n * 8),
+       h.vibration,
+       h.current_value,
+       GREATEST(0, h.remaining_life_years + d.n * 0.05),
+       h.suggestion,
+       CASE WHEN LEAST(99.00, h.health_score + d.n * 0.50) < 70 THEN 1 ELSE 0 END,
+       NULL,
+       0, NOW(), 0, NOW(), 0
+FROM (SELECT device_id, assess_date, health_score, efficiency_current, efficiency_rated,
+             running_hours, start_stop_count, vibration, current_value, remaining_life_years, suggestion
+      FROM ops_device_health
+      WHERE assess_date = '2026-11-30' AND deleted = 0) h
+CROSS JOIN (SELECT 1 AS n
+            UNION ALL SELECT 2
+            UNION ALL SELECT 3
+            UNION ALL SELECT 4
+            UNION ALL SELECT 5
+            UNION ALL SELECT 6) d;
 
 -- ---------------------------------------------------------------------
 -- 设备运维：告警与抑制种子

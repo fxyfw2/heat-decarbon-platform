@@ -89,7 +89,7 @@ npm run dev
 
 口令在库内以 BCrypt（cost=10）散列保存。演示账号仅用于软著审查与本地演示，生产部署必须删除或修改口令。
 
-## 已实现接口（第一至十六批）
+## 已实现接口（第一至十七批）
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
@@ -118,6 +118,10 @@ npm run dev
 | POST | `/api/v1/workorder/{id}/attachments` | 上传附件，扩展名白名单与单文件大小上限 |
 | GET | `/api/v1/workorder/{id}/attachments/{attachmentId}/preview` | 附件预览，以 inline 返回二进制 |
 | DELETE | `/api/v1/workorder/{id}/attachments/{attachmentId}` | 删除附件，逻辑删除并尽力清理物理文件 |
+| GET | `/api/v1/health/summary` | 设备健康四项统计：平均健康分、低分设备数、待维护设备数与评估设备数，随类型筛选收窄 |
+| GET | `/api/v1/health/list` | 每台设备最新一次健康评估，按健康分升序，含分级、效率当前/额定值与运维建议 |
+| GET | `/api/v1/health/{deviceId}/detail` | 设备健康详情：评分构成、生效规则与最近 12 次评估趋势 |
+| POST | `/api/v1/health/{deviceId}/convert` | 低分设备转健康预警工单，来源固定为健康预警、初始状态待接单 |
 | GET | `/api/v1/config/electricity-price` | 按月分页查询电价版本，含生效日期、五段电价与更新时间 |
 | POST | `/api/v1/config/electricity-price` | 新增电价版本，同月可多版本，生效日期唯一 |
 | PUT | `/api/v1/config/electricity-price/{id}` | 编辑电价版本，月份与生效日期不可变更，被引用时拒绝 |
@@ -150,7 +154,7 @@ npm run dev
 
 统一响应结构为 `{ code, message, data }`，`code = 0` 表示成功，`data` 始终输出（无数据时为 `null`）；分页体为 `{ pageNum, pageSize, total, records }`。认证失败、账号停用、令牌过期分别返回 `40104`、`40105`、`40103`。
 
-`/api/v1/health` 为部署探活补充接口，不在设计文档 §6 的认证分组内；`/api/v1/alarm/unprocessed-count`、`GET /api/v1/alarm/stats` 与 `POST /api/v1/alarm/suppress/{id}/cancel` 是报警记录页的补充接口，设计文档 §6.2 的报警分组只列了实时/历史、确认/忽略与抑制的新增查询，六项统计卡、铃铛计数与取消抑制需要额外端点，均仅持有 `ops:alarm`（写操作另需 `ops:alarm:handle`）的账号可访问；`GET /api/v1/workorder/stats`、`GET /api/v1/workorder/devices`、`GET /api/v1/workorder/{id}` 与工单附件上传/预览/删除是维保工单页的补充接口，设计文档 §6.2 的工单分组只列了建单、看板、接单/开始处理与归档，四项统计卡、建单设备下拉、详情、提交验收、退回与附件需要额外端点；工单写操作需 `ops:workorder:manage`，读操作需 `ops:workorder`；归档按 `GLOSSARY.md` 统一为“已闭环”，接口名使用 `close`；`GET /api/v1/monitor/mode` 是实时通道的兜底接口，§6.2 只列了 `POST /monitor/mode`；`GET /api/v1/monitor/scene` 是 3D 组态首屏快照的补充接口，§6.2 未列出；`GET /api/v1/settlement/{id}` 是正式单据详情补充接口，§6.2 的结算分组只列了生成、列表与发送邮件，历史回查与再次打印需要读取单张单据。实时通道消息形如：
+`/api/v1/health` 为部署探活补充接口，不在设计文档 §6 的认证分组内；`/api/v1/alarm/unprocessed-count`、`GET /api/v1/alarm/stats` 与 `POST /api/v1/alarm/suppress/{id}/cancel` 是报警记录页的补充接口，设计文档 §6.2 的报警分组只列了实时/历史、确认/忽略与抑制的新增查询，六项统计卡、铃铛计数与取消抑制需要额外端点，均仅持有 `ops:alarm`（写操作另需 `ops:alarm:handle`）的账号可访问；`GET /api/v1/workorder/stats`、`GET /api/v1/workorder/devices`、`GET /api/v1/workorder/{id}` 与工单附件上传/预览/删除是维保工单页的补充接口，设计文档 §6.2 的工单分组只列了建单、看板、接单/开始处理与归档，四项统计卡、建单设备下拉、详情、提交验收、退回与附件需要额外端点；工单写操作需 `ops:workorder:manage`，读操作需 `ops:workorder`；归档按 `GLOSSARY.md` 统一为“已闭环”，接口名使用 `close`；`GET /api/v1/health/summary`、`GET /api/v1/health/list`、`GET /api/v1/health/{deviceId}/detail` 与 `POST /api/v1/health/{deviceId}/convert` 是设备健康页的四个接口，设计文档 §6.2 未列出设备健康分组，查询需 `ops:health`、转单需 `ops:health:convert`；`GET /api/v1/monitor/mode` 是实时通道的兜底接口，§6.2 只列了 `POST /monitor/mode`；`GET /api/v1/monitor/scene` 是 3D 组态首屏快照的补充接口，§6.2 未列出；`GET /api/v1/settlement/{id}` 是正式单据详情补充接口，§6.2 的结算分组只列了生成、列表与发送邮件，历史回查与再次打印需要读取单张单据。实时通道消息形如：
 
 ```json
 {
@@ -244,6 +248,8 @@ npm run dev
 
 31. **工单流转按条件更新推进，流转留痕与附件本地白名单存储**：工单状态机为 `PENDING → PROCESSING → PENDING_ACCEPTANCE → CLOSED`；接单 `accept` 写入 `accept_time`，提交验收 `submit` 写入 `finish_time`，验收闭环 `close` 写入 `close_time` 并按 `(close_time - accept_time)` 折算小时回填 `cost_hours`（保留 2 位小数，接单时间缺失时回退创建时间）。`PROCESS` 只记录实际开工时间与说明，不改变状态，可在接单后或验收退回后记录，且不阻塞提交验收；重复点击开始处理按“最近一条流转已是开始处理”拒绝。验收退回 `reject` 从待验收回到处理中，退回原因必填并写入流转记录，同时清空 `finish_time`，避免把已退回的处理完成时间继续展示为有效值。所有改变状态的动作使用 `WHERE status = 前置状态` 的条件更新，命中 0 行按业务错误拒绝（“仅待接单工单可以接单”等），重复点击与并发请求只有一次生效；`PROCESS` 不改变状态，按“最近一条流转已是开始处理”防重复，单实例串行操作下有效，极端并发仍可能产生两条开始处理记录（ADR-0012）。每次动作写 `ops_work_order_flow`（动作、前后状态、操作人、时间、备注）与 `sys_operation_log`，手动建单同时补一条 `CREATE` 记录，详情接口按操作时间升序返回完整时间线。非法跳转（如待接单直接提交验收、已闭环再次接单）不会命中条件更新，因此被拒绝。`overdue_flag` 在流转时按新状态与时限回写，但看板与统计不再依赖该快照：`WorkOrderViewConverter` 与统计 SQL 均按 `deadline <= now && status <> 'CLOSED'` 实时判定，超过时限但尚未发生流转的工单也能立即高亮并计数，已闭环工单永不计为超时。工单详情为 `GET /workorder/{id}`，返回卡片字段、流转记录与附件列表；设计文档 §6.2 只列了接单/处理/归档三个动作，本实现按 `GLOSSARY.md` 的“已闭环”把归档命名为 `close`，并补充 `submit`、`reject`、详情与附件端点，均记入接口补充说明。附件按 ADR-0001 存本地目录：根目录 `thermal.attachment.root`（默认 `./data/attachments`，`ATTACHMENT_ROOT` 覆盖），单文件上限 `thermal.attachment.max-size`（默认 10MB，`ATTACHMENT_MAX_SIZE` 覆盖），扩展名白名单 `jpg/jpeg/png/webp/gif/pdf`；文件以 `yyyyMM/随机UUID.扩展名` 落盘，数据库只存相对路径与原文件名，预览按存储的 MIME 以 inline 输出并带 `X-Content-Type-Options: nosniff`，删除采用逻辑删除并尽力删除物理文件（失败只记 WARN）。上传与删除需 `ops:workorder:manage`，详情与预览需 `ops:workorder`；超过 Servlet multipart 上限统一返回参数错误，不再落到 500。前端看板卡片点击打开详情抽屉，按状态渲染接单/开始处理/提交验收/验收闭环/退回按钮，流转、上传、删除后同时刷新抽屉、看板与统计；附件预览用带令牌的二进制请求生成 Blob URL，关闭弹窗即释放。种子追加 102 条流转记录（26 创建、25 接单、24 提交验收、22 闭环、4 开始处理、1 退回），26 号工单演示“提交→退回→重新处理→再次提交”；附件不灌种子，避免元数据指向不存在的本地文件。ADR-0012 记录状态机、超时口径与附件存储安全边界。
 
+32. **设备健康按类型规则每日评分，查询时重判分级并支持低分转单**：`DeviceHealthAssessJob` 每日 01:30 评估当天，应用启动后再补跑一次当天，按 `(device_id, assess_date)` 查询后更新或插入，唯一键兜底，重复执行不产生重复行、也不重复累加运行时长；任务异常只记日志，不中断后续调度。健康分 = Σ（分项得分 × 权重）÷ Σ 权重，四项为运行时长、启停次数、效率劣化与振动电流：运行时长分按 `100 × (1 − 已运行小时 ÷ (设计年限 × 8760))` 折算，启停分按“累计启停 ÷（设计年限 × 年启停上限）”折算，效率分为当前效率 ÷ 额定效率，振动电流分为振动与电流负载两个百分制得分的平均（振动达到参考值 1.6 倍、电流负载达到 160% 时得 0 分）。权重与低分阈值按设备类型取 `ops_health_rule`，计算前按合计归一化，规则缺失回退 25/25/30/20；低分阈值按“规则 → `sys_param.health.low.score.threshold` → 70”回退，同类多条启用规则取 ID 最大的一条。分级不在写入时固化：列表、统计、详情与预警卡都按当前阈值重新判定，低于阈值为红、阈值至 85 为黄、85 及以上为绿，因此调整规则后无需等待下一次评估；`low_score_warning` 只作评估时点留痕。列表与四项统计共用“每台设备最新一次评估”的联合查询行集，类型筛选同时收窄两者，列表按健康分升序，低分设备自然置顶；效率按类型显示为 COP 或百分比，同时返回当前值与额定值。剩余寿命 = `max(0, 设计年限 − 已运行年数) × 健康分 ÷ 100`，是按健康分折算的规则估算，不是物理寿命预测。振动与电流实测点尚未接入 `dev_point`，评估取上次快照，首次评估时振动取参考值的 80%、电流取额定值的 85%、效率按额定值每年下降 1%，属演示口径（ADR-0013）；运行时长与启停次数按上次评估日到评估日的自然小时数与类型日均启停率累加，仅设备当前状态为 `RUNNING` 时累加；无历史时按投运日期一次性推算。停机与检修期间不计入新的运行时长与启停次数，这是按当前运行状态做的近似，接入运行状态测点后应改为按实际运行区间累计。详情读取 `assess_detail` JSON 中的分项得分、权重与劣化描述，JSON 缺失或解析失败时按当前规则与行内特征重算，并返回最近 12 次评估供趋势图；评分构成同时在详情抽屉展示条形分项与生效规则。`POST /health/{deviceId}/convert` 只允许健康分低于当前阈值的设备转单，标题、描述与来源由服务端生成，来源固定 `HEALTH_WARNING`、初始状态固定 `PENDING`，复用 `WorkOrderCommandServiceImpl.createInternal` 并补写创建流转与操作日志；同一设备已有未闭环健康预警工单时拒绝重复派单并返回单号，列表与详情通过 `openWorkOrderNo` 把按钮替换为“已派单”标签；该保护为“先查后插”，单实例串行操作下有效，极端并发仍可能生成两张工单。种子写入四个类型规则与 11 台设备 2026-11-30 的评估，循环泵 6#-1（67.89）与电极蒸汽锅炉（59.11）低于阈值；另生成前 6 天历史行供趋势展示，历史行不带评分明细，正好覆盖详情的重算回退路径。规则表暂不提供维护页面；统计卡阈值文案取全局阈值，分类型阈值不一致时逐行判定仍按类型规则，属已知展示偏差。前端页面与预警卡、详情抽屉、转单弹窗、趋势图拆在 `views/ops/health/`，无 `ops:health:convert` 权限只读展示。ADR-0013 记录评分公式、参数回退、特征来源与转单口径。
+
 ## 静态自检清单
 
 - 页面字段 ↔ 接口字段 ↔ 表字段三方对齐；
@@ -269,6 +275,9 @@ npm run dev
 - 工单状态机 ↔ 条件更新 ↔ `ops_work_order_flow` 前后状态 ↔ 详情时间线一致；非法跳转命中 0 行即拒绝，退回后回到处理中且原因必填；
 - 工单附件扩展名/大小 ↔ `thermal.attachment` 配置 ↔ 前端 `config/workorder.ts` 的 `accept` 与上传前校验默认值一致（服务端以配置为准，修改配置需同步前端提示）；删除后元数据逻辑删除且物理文件尽力清理；
 - 超时看板高亮与统计计数 ↔ `deadline` 与当前时刻 ↔ 未闭环状态一致，不依赖 `overdue_flag` 快照；
+- 健康分四项分项 ↔ `ops_device_health.assess_detail` ↔ 详情评分构成一致，权重 ↔ `ops_health_rule` ↔ 种子分值可复算；低分阈值按“规则 → `sys_param` → 70”回退，分级在查询时按当前阈值重判；
+- 健康列表与四项统计 ↔ 同一批最新评估行 ↔ 类型筛选一致，低分预警卡只收 `lowScoreWarning` 行；效率单位 ↔ `HealthDeviceType` ↔ 前端展示（COP / %）一致；
+- 健康预警转单 ↔ `ops_work_order.order_source = HEALTH_WARNING` ↔ 初始 `PENDING` 一致，已有未闭环健康工单时拒绝重复派单；转单权限 `ops:health:convert` 与查询权限 `ops:health` 分离；
 - 路由可达性与角色过滤；
 - 后端分层依赖方向（Controller → Service → Mapper，Entity 不出现在接口出入参）；
 - 前端 `vue-tsc --noEmit`、后端 `mvn -q -DskipTests compile`（需在具备依赖的环境中执行）。
@@ -291,7 +300,7 @@ npm run dev
 - [x] 14 告警记录（issue #15）
 - [x] 15 维保工单（issue #16）
 - [x] 16 工单流转与附件（issue #17）
-- [ ] 17 设备健康
+- [x] 17 设备健康（issue #18）
 - [ ] 18 能效碳排
 - [ ] 19 报表订阅
 - [ ] 20 软著材料

@@ -1,5 +1,6 @@
 package com.lvbosen.thermal.module.ops.workorder.service;
 
+import com.lvbosen.thermal.module.ops.workorder.dto.HealthWorkOrderCreateRequest;
 import com.lvbosen.thermal.module.ops.workorder.dto.WorkOrderCreateRequest;
 import com.lvbosen.thermal.module.ops.workorder.vo.WorkOrderDetailVO;
 import com.lvbosen.thermal.module.ops.workorder.vo.WorkOrderVO;
@@ -13,6 +14,12 @@ public interface WorkOrderCommandService {
      * 手动建单：来源固定为 MANUAL，初始状态为待接单，并写入创建流转记录。
      */
     WorkOrderVO create(WorkOrderCreateRequest request);
+
+    /**
+     * 健康预警转单：来源固定为 HEALTH_WARNING，初始状态为待接单；
+     * 同一设备存在未闭环健康预警工单时拒绝，避免重复派单。
+     */
+    WorkOrderVO createFromHealth(HealthWorkOrderCreateRequest request);
 
     /**
      * 接单：待接单 → 处理中。

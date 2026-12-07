@@ -7,6 +7,7 @@ import com.lvbosen.thermal.module.ops.workorder.vo.WorkOrderStatsVO;
 import com.lvbosen.thermal.module.ops.workorder.vo.WorkOrderVO;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * 维保工单查询服务：看板、详情、四项统计与设备下拉。
@@ -32,4 +33,14 @@ public interface WorkOrderQueryService {
      * 建单可选的设备下拉。
      */
     List<DeviceOptionVO> listDevices();
+
+    /**
+     * 全部未闭环的健康预警工单，按设备 ID 索引；同一设备保留最新一条。
+     */
+    Map<Long, String> openHealthOrderNos();
+
+    /**
+     * 指定设备当前未闭环的健康预警工单号；无则返回 {@code null}。
+     */
+    String findOpenHealthOrderNo(Long deviceId);
 }

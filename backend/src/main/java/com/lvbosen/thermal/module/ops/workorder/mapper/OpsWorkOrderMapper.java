@@ -2,12 +2,14 @@ package com.lvbosen.thermal.module.ops.workorder.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.lvbosen.thermal.module.ops.workorder.entity.OpsWorkOrder;
+import com.lvbosen.thermal.module.ops.workorder.support.DeviceWorkOrderRow;
 import com.lvbosen.thermal.module.ops.workorder.support.WorkOrderStatsRow;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 维保工单数据访问。
@@ -59,4 +61,33 @@ public interface OpsWorkOrderMapper extends BaseMapper<OpsWorkOrder> {
             WHERE order_no LIKE CONCAT(#{prefix}, '%')
             """)
     Integer selectMaxOrderSeq(@Param("prefix") String prefix);
+
+    /**
+     * 全部未闭环的健康预警工单，按设备索引；同一设备存在多条时保留最新一条，
+     * 供设备健康页在预警卡上展示“已派单”标记。
+     */
+    @Select("""
+            SELECT device_id AS deviceId, order_no AS orderNo
+            FROM ops_work_order
+            WHERE deleted = 0
+              AND order_source = 'HEALTH_WARNING'
+              AND status <> 'CLOSED'
+            ORDER BY create_time DESC, id DESC
+            """)
+    List<DeviceWorkOrderRow> selectOpenHealthOrders();
+
+    /**
+     * 指定设备在指定来源下最新的未闭环工单号，用于转单幂等校验。
+     */
+    @Select("""
+            SELECT order_no
+            FROM ops_work_order
+            WHERE deleted = 0
+              AND device_id = #{deviceId}
+              AND order_source = #{source}
+              AND status <> 'CLOSED'
+            ORDER BY create_time DESC, id DESC
+            LIMIT 1
+            """)
+    String selectOpenOrderNo(@Param("deviceId") Long deviceId, @Param("source") String source);
 }

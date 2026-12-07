@@ -7,6 +7,7 @@ import com.lvbosen.thermal.common.security.LoginUser;
 import com.lvbosen.thermal.common.security.SecurityUtils;
 import com.lvbosen.thermal.module.device.entity.DevDevice;
 import com.lvbosen.thermal.module.device.mapper.DevDeviceMapper;
+import com.lvbosen.thermal.module.ops.workorder.dto.HealthWorkOrderCreateRequest;
 import com.lvbosen.thermal.module.ops.workorder.dto.WorkOrderCreateRequest;
 import com.lvbosen.thermal.module.ops.workorder.entity.OpsWorkOrder;
 import com.lvbosen.thermal.module.ops.workorder.entity.OpsWorkOrderFlow;
@@ -74,13 +75,48 @@ public class WorkOrderCommandServiceImpl implements WorkOrderCommandService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public WorkOrderVO create(WorkOrderCreateRequest request) {
-        DevDevice device = deviceMapper.selectById(request.getDeviceId());
-        if (device == null) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "设备不存在");
+        DevDevice device = requireDevice(request.getDeviceId());
+        return createInternal(device, WorkOrderSource.MANUAL, request.getTitle(),
+                request.getDescription(), request.getAssignee(), request.getPriority(),
+                request.getDeadline(), "手动建单");
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public WorkOrderVO createFromHealth(HealthWorkOrderCreateRequest request) {
+        DevDevice device = requireDevice(request.getDeviceId());
+        String openOrderNo = workOrderMapper.selectOpenOrderNo(device.getId(),
+                WorkOrderSource.HEALTH_WARNING.name());
+        if (openOrderNo != null) {
+            throw new BusinessException(ErrorCode.BUSINESS_ERROR,
+                    "该设备已有未闭环的健康预警工单：" + openOrderNo);
         }
+        String remarkPrefix = "健康预警转工单：";
+        String remark = "健康预警转工单";
+        if (StringUtils.hasText(request.getRemark())) {
+            String userRemark = request.getRemark().trim();
+            int maxUserLength = REMARK_MAX_LENGTH - remarkPrefix.length();
+            remark = remarkPrefix + (userRemark.length() > maxUserLength
+                    ? userRemark.substring(0, maxUserLength) : userRemark);
+        }
+        return createInternal(device, WorkOrderSource.HEALTH_WARNING, request.getTitle(),
+                request.getDescription(), request.getAssignee(), request.getPriority(),
+                request.getDeadline(), remark);
+    }
+
+    /**
+     * 手动建单与健康预警转单共用的创建逻辑：来源由调用方固定，初始状态统一为待接单。
+     */
+    private WorkOrderVO createInternal(DevDevice device, WorkOrderSource source,
+                                       String title, String description, String assignee,
+                                       String priority, LocalDateTime deadline, String flowRemark) {
         LocalDateTime now = LocalDateTime.now();
-        if (request.getDeadline() != null && !request.getDeadline().isAfter(now)) {
+        if (deadline != null && !deadline.isAfter(now)) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "要求完成时间必须晚于当前时间");
+        }
+        if (!StringUtils.hasText(title) || !StringUtils.hasText(description)
+                || !StringUtils.hasText(assignee)) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "工单标题、描述与负责人不能为空");
         }
 
         Long userId = SecurityUtils.getUserId();
@@ -88,25 +124,34 @@ public class WorkOrderCommandServiceImpl implements WorkOrderCommandService {
         entity.setOrderNo(nextOrderNo(now.toLocalDate()));
         entity.setDeviceId(device.getId());
         entity.setDeviceName(device.getDeviceName());
-        entity.setOrderSource(WorkOrderSource.MANUAL.name());
-        entity.setTitle(request.getTitle().trim());
-        entity.setDescription(request.getDescription().trim());
+        entity.setOrderSource(source.name());
+        entity.setTitle(title.trim());
+        entity.setDescription(description.trim());
         entity.setStatus(WorkOrderStatus.PENDING.name());
-        entity.setPriority(parsePriority(request.getPriority()).name());
-        entity.setAssignee(request.getAssignee().trim());
+        entity.setPriority(parsePriority(priority).name());
+        entity.setAssignee(assignee.trim());
         entity.setCreatorId(userId);
         entity.setCreatorName(currentUserName());
-        entity.setDeadline(request.getDeadline());
+        entity.setDeadline(deadline);
         entity.setOverdueFlag(0);
         workOrderMapper.insert(entity);
-        recordFlow(entity, WorkOrderFlowAction.CREATE, null, WorkOrderStatus.PENDING, now, "手动建单");
+        recordFlow(entity, WorkOrderFlowAction.CREATE, null, WorkOrderStatus.PENDING, now, flowRemark);
 
-        operationLogService.recordSuccess(LOG_MODULE, ACTION_CREATE,
+        String action = source == WorkOrderSource.HEALTH_WARNING ? "健康预警转工单" : ACTION_CREATE;
+        operationLogService.recordSuccess(LOG_MODULE, action,
                 "工单 " + entity.getOrderNo() + "，设备 " + device.getDeviceName()
-                        + "，负责人 " + entity.getAssignee());
-        log.info("手动建单：orderNo={}, deviceId={}, assignee={}",
-                entity.getOrderNo(), device.getId(), entity.getAssignee());
+                        + "，负责人 " + entity.getAssignee() + "，来源 " + source.getLabel());
+        log.info("创建维保工单：orderNo={}, source={}, deviceId={}, assignee={}",
+                entity.getOrderNo(), source.name(), device.getId(), entity.getAssignee());
         return WorkOrderViewConverter.toVO(entity, now);
+    }
+
+    private DevDevice requireDevice(Long deviceId) {
+        DevDevice device = deviceMapper.selectById(deviceId);
+        if (device == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "设备不存在");
+        }
+        return device;
     }
 
     @Override

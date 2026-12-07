@@ -73,7 +73,7 @@ const userStore = useUserStore()
  */
 const visibleGroups = computed<NavGroup[]>(() => [...MODULE_META]
   .sort((left, right) => left.order - right.order)
-  .map((module) => {
+  .map((module): NavGroup | null => {
     const modulePages = PAGE_ROUTES.filter((page) => page.meta?.module === module.key)
     const permittedPages: NavLeaf[] = modulePages
       .filter((page) => userStore.hasPermission(String(page.meta?.permission ?? '')))

@@ -3,6 +3,7 @@ package com.lvbosen.thermal.module.monitor.service.impl;
 import com.lvbosen.thermal.common.realtime.RealtimeMessage;
 import com.lvbosen.thermal.common.realtime.RealtimeSessionRegistry;
 import com.lvbosen.thermal.module.monitor.dto.ModeSwitchRequest;
+import com.lvbosen.thermal.module.monitor.service.ModeControlService;
 import com.lvbosen.thermal.module.monitor.state.RunModeState;
 import com.lvbosen.thermal.module.monitor.vo.ModeStateVO;
 import com.lvbosen.thermal.module.system.service.OperationLogService;
