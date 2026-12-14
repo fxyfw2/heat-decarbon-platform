@@ -111,6 +111,7 @@ VALUES ('emc', 'emc.share.limin', '0.30', '立民分成比例', NULL, 'NUMBER', 
        ('settlement', 'settlement.mail.receivers', 'finance@lvbosen.com,ops@lvbosen.com', '结算单邮件收件人', NULL, 'STRING', '多个邮箱以逗号、分号或空白分隔；演示环境无 SMTP 时发送会记录失败原因', 0, NOW(), 0, NOW(), 0),
        ('carbon', 'carbon.factor.gas', '2.16', '天然气排放因子', 'kgCO2/m3', 'NUMBER', '基准排放计算', 0, NOW(), 0, NOW(), 0),
        ('carbon', 'carbon.factor.grid', '0.5703', '电网排放因子', 'kgCO2/kWh', 'NUMBER', '实际排放计算', 0, NOW(), 0, NOW(), 0),
+       ('carbon', 'waste.heat.ratio', '0.30', '余热回收贡献占比', NULL, 'NUMBER', '余热回收贡献 = 月度供热量 × 该比例；暂无余热热量表', 0, NOW(), 0, NOW(), 0),
        ('coal', 'coal.factor.electricity', '0.1229', '电力折标煤系数', 'kgce/kWh', 'NUMBER', '标煤折算', 0, NOW(), 0, NOW(), 0),
        ('coal', 'coal.factor.gas', '1.33', '天然气折标煤系数', 'kgce/m3', 'NUMBER', '标煤折算', 0, NOW(), 0, NOW(), 0),
        ('efficiency', 'efficiency.scop.baseline', '0.78', '改造前系统能效基准', NULL, 'NUMBER', '运行总览 SCOP 未改进对照值', 0, NOW(), 0, NOW(), 0),
@@ -628,12 +629,117 @@ WHERE r.predicted_heat_gj > 0
   AND r.actual_heat_gj > 0;
 
 -- ---------------------------------------------------------------------
--- 行业能效基准：运行总览能效监测的对照值；2026 年口径，能效碳排票可继续追加
+-- 行业能效基准：运行总览与能效碳排共用的对照值，2026 年口径
+-- 前三项为能效比值，供总览与碳排页对标；REDUCTION 为年度减碳目标（tCO2），
+-- 供年度完成率与雷达图月度目标（年度目标 ÷ 12）使用，目标值可在本表调整。
 -- ---------------------------------------------------------------------
 INSERT INTO cfg_industry_benchmark (benchmark_year, metric_code, metric_name, unit, industry_avg, industry_advanced, target_value, remark, create_by, create_time, update_by, update_time, deleted)
 VALUES (2026, 'SYSTEM_COP', '系统综合能效', NULL, 3.1000, 4.2000, 3.6600, '运行总览 SCOP 对照', 0, NOW(), 0, NOW(), 0),
        (2026, 'HEAT_PUMP_COP', '热泵机组 COP', NULL, 3.6000, 4.6000, 4.2000, '运行总览热泵 COP 对照', 0, NOW(), 0, NOW(), 0),
-       (2026, 'BOILER_EFFICIENCY', '电锅炉效率', NULL, 0.6500, 0.7500, 0.6930, '运行总览电锅炉效率对照', 0, NOW(), 0, NOW(), 0);
+       (2026, 'BOILER_EFFICIENCY', '电锅炉效率', NULL, 0.6500, 0.7500, 0.6930, '运行总览电锅炉效率对照', 0, NOW(), 0, NOW(), 0),
+       (2026, 'REDUCTION', '年度减碳量', 'tCO2', NULL, NULL, 900.0000, '年度减碳目标，雷达图按 1/12 折算为月度目标', 0, NOW(), 0, NOW(), 0);
+
+-- ---------------------------------------------------------------------
+-- 能效碳排：月度能效与碳排放聚合种子
+-- 由分时能耗日聚合与运行数据小时行按月汇总，保证年度指标可由月度数据求和或重算；
+-- 系统电量只计热泵机组与循环泵，与 ADR-0005 的 SCOP 口径一致；
+-- 余热回收贡献 = 月度供热量 × waste.heat.ratio（默认 0.30，暂无余热热量表）；
+-- 基准排放 =（供热量 ÷ 天然气热值 + 电锅炉产汽量 × 冬/非冬系数 + 节约汽量 × 系数）× 2.16 ÷ 1000，
+-- 实际排放 =（热泵 + 循环泵 + 电锅炉）电量 × 0.5703 ÷ 1000，减碳量等于两者之差；
+-- 11 月至次年 3 月取冬季系数 78，其余取 72；月份仅覆盖种子数据所在的 2026-08 至 2026-11。
+-- 生产环境由 CarbonMonthlyAggregateJob 按同一公式重算，本段只为空库演示提供初值。
+-- ---------------------------------------------------------------------
+INSERT INTO stat_monthly_efficiency (stat_month, heat_supply_gj, total_power_kwh, system_cop, waste_heat_gj, industry_avg_cop, industry_advanced_cop, create_by, create_time, update_by, update_time, deleted)
+SELECT m.stat_month,
+       m.heat_gj,
+       m.system_kwh,
+       ROUND(m.heat_gj / (m.system_kwh * 0.0036), 4),
+       ROUND(m.heat_gj * w.ratio, 4),
+       b.industry_avg,
+       b.industry_advanced,
+       0, NOW(), 0, NOW(), 0
+FROM (
+    SELECT e.stat_month,
+           r.heat_gj,
+           e.hp_kwh + e.cp_kwh AS system_kwh
+    FROM (
+        SELECT DATE_FORMAT(d.stat_date, '%Y-%m') AS stat_month,
+               SUM(CASE WHEN t.type_code = 'HEAT_PUMP' THEN d.total_energy ELSE 0 END) AS hp_kwh,
+               SUM(CASE WHEN t.type_code = 'CIRCULATOR' THEN d.total_energy ELSE 0 END) AS cp_kwh
+        FROM stat_energy_sharing_daily d
+        INNER JOIN dev_device dev ON dev.id = d.device_id AND dev.deleted = 0
+        INNER JOIN dev_device_type t ON t.id = dev.type_id AND t.deleted = 0
+        WHERE d.deleted = 0
+          AND d.device_id > 0
+        GROUP BY DATE_FORMAT(d.stat_date, '%Y-%m')
+    ) e
+    INNER JOIN (
+        SELECT DATE_FORMAT(t.stat_time, '%Y-%m') AS stat_month,
+               SUM(t.heat_supply_gj) AS heat_gj
+        FROM stat_run_data t
+        WHERE t.deleted = 0
+          AND t.granularity = 'HOUR'
+        GROUP BY DATE_FORMAT(t.stat_time, '%Y-%m')
+    ) r ON r.stat_month = e.stat_month
+) m
+CROSS JOIN (
+    SELECT CAST(param_value AS DECIMAL(10,4)) AS ratio
+    FROM sys_param
+    WHERE deleted = 0
+      AND param_key = 'waste.heat.ratio'
+) w
+LEFT JOIN cfg_industry_benchmark b ON b.benchmark_year = 2026
+    AND b.metric_code = 'SYSTEM_COP'
+    AND b.deleted = 0;
+
+INSERT INTO stat_carbon_accounting (stat_month, base_emission, actual_emission, reduction, gas_consumption, power_consumption, gas_factor, grid_factor, remark, create_by, create_time, update_by, update_time, deleted)
+SELECT x.stat_month,
+       x.base_emission,
+       x.actual_emission,
+       ROUND(x.base_emission - x.actual_emission, 4),
+       x.gas_m3,
+       x.power_kwh,
+       2.1600,
+       0.5703,
+       '按月自动聚合：基准燃气量 × 天然气因子 − 外购电量 × 电网因子',
+       0, NOW(), 0, NOW(), 0
+FROM (
+    SELECT y.stat_month,
+           y.gas_m3,
+           y.power_kwh,
+           ROUND(y.gas_m3 * 2.16 / 1000, 4) AS base_emission,
+           ROUND(y.power_kwh * 0.5703 / 1000, 4) AS actual_emission
+    FROM (
+        SELECT e.stat_month,
+               ROUND(e.heat_supply_gj / 0.03898
+                   + (r.boiler_steam_t + r.h_steam_t * (0.12 - 0.07))
+                     * (CASE WHEN RIGHT(e.stat_month, 2) IN ('01', '02', '03', '11', '12')
+                             THEN 78.00 ELSE 72.00 END), 4) AS gas_m3,
+               e.total_power_kwh + b.boiler_kwh AS power_kwh
+        FROM stat_monthly_efficiency e
+        INNER JOIN (
+            SELECT DATE_FORMAT(t.stat_time, '%Y-%m') AS stat_month,
+                   SUM(t.boiler_flow_kg) / 1000 AS boiler_steam_t,
+                   SUM(t.h_area_flow_kg) / 1000 AS h_steam_t
+            FROM stat_run_data t
+            WHERE t.deleted = 0
+              AND t.granularity = 'HOUR'
+            GROUP BY DATE_FORMAT(t.stat_time, '%Y-%m')
+        ) r ON r.stat_month = e.stat_month
+        INNER JOIN (
+            SELECT DATE_FORMAT(d.stat_date, '%Y-%m') AS stat_month,
+                   SUM(d.total_energy) AS boiler_kwh
+            FROM stat_energy_sharing_daily d
+            INNER JOIN dev_device dev ON dev.id = d.device_id AND dev.deleted = 0
+            INNER JOIN dev_device_type t ON t.id = dev.type_id AND t.deleted = 0
+            WHERE d.deleted = 0
+              AND d.device_id > 0
+              AND t.type_code = 'BOILER'
+            GROUP BY DATE_FORMAT(d.stat_date, '%Y-%m')
+        ) b ON b.stat_month = e.stat_month
+        WHERE e.deleted = 0
+    ) y
+) x;
 
 -- ---------------------------------------------------------------------
 -- 设备健康：评分规则与评估种子

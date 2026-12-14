@@ -44,6 +44,7 @@ const RunDataView = () => import('@/views/analysis/RunDataView.vue')
 const AlarmView = () => import('@/views/ops/alarm/AlarmView.vue')
 const WorkOrderView = () => import('@/views/ops/workorder/WorkOrderView.vue')
 const DeviceHealthView = () => import('@/views/ops/health/DeviceHealthView.vue')
+const CarbonView = () => import('@/views/carbon/CarbonView.vue')
 const ForbiddenView = () => import('@/views/error/ForbiddenView.vue')
 const NotFoundView = () => import('@/views/error/NotFoundView.vue')
 
@@ -127,7 +128,7 @@ export const PAGE_ROUTES: RouteRecordRaw[] = [
   {
     path: 'carbon',
     name: 'carbon',
-    component: ModulePlaceholder,
+    component: CarbonView,
     meta: { title: '能效碳排', permission: 'carbon:view', module: 'carbon', navOrder: 1 }
   },
   {
