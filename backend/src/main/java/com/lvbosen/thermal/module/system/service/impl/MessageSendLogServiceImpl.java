@@ -1,5 +1,9 @@
 package com.lvbosen.thermal.module.system.service.impl;
 
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.lvbosen.thermal.module.system.dto.SendLogDraft;
 import com.lvbosen.thermal.module.system.entity.MsgSendLog;
 import com.lvbosen.thermal.module.system.mapper.MsgSendLogMapper;
 import com.lvbosen.thermal.module.system.service.MessageSendLogService;
@@ -38,28 +42,60 @@ public class MessageSendLogServiceImpl implements MessageSendLogService {
     @Override
     public void record(String scene, List<String> receivers, List<String> invalidReceivers,
                        boolean success, String failReason) {
+        record(new SendLogDraft(null, scene, receivers, invalidReceivers, success, 0, null, failReason));
+    }
+
+    @Override
+    public void record(SendLogDraft draft) {
         try {
             MsgSendLog sendLog = new MsgSendLog();
-            sendLog.setSubscriptionName(truncate(scene, NAME_MAX_LENGTH));
+            sendLog.setSubscriptionId(draft.subscriptionId());
+            sendLog.setSubscriptionName(truncate(draft.scene(), NAME_MAX_LENGTH));
             sendLog.setChannel(CHANNEL_EMAIL);
             sendLog.setSendTime(LocalDateTime.now());
-            sendLog.setStatus(success ? STATUS_SUCCESS : STATUS_FAIL);
-            sendLog.setReceiverCount(receivers.size());
-            sendLog.setDetail(truncate(describeReceivers(receivers, invalidReceivers), DETAIL_MAX_LENGTH));
-            sendLog.setRetryCount(0);
-            sendLog.setFailReason(success ? null : truncate(failReason, FAIL_REASON_MAX_LENGTH));
+            sendLog.setStatus(draft.success() ? STATUS_SUCCESS : STATUS_FAIL);
+            sendLog.setReceiverCount(draft.receivers().size());
+            sendLog.setDetail(truncate(describeReceivers(draft.receivers(), draft.invalidReceivers(),
+                    draft.detailSuffix()), DETAIL_MAX_LENGTH));
+            sendLog.setRetryCount(Math.max(draft.retryCount(), 0));
+            sendLog.setFailReason(draft.success() ? null : truncate(draft.failReason(), FAIL_REASON_MAX_LENGTH));
             msgSendLogMapper.insert(sendLog);
         } catch (Exception ex) {
-            log.error("消息发送日志写入失败：scene={}, success={}", scene, success, ex);
+            log.error("消息发送日志写入失败：scene={}, success={}", draft.scene(), draft.success(), ex);
         }
     }
 
-    private static String describeReceivers(List<String> receivers, List<String> invalidReceivers) {
+    @Override
+    public IPage<MsgSendLog> pageLogs(String status, long pageNum, long pageSize) {
+        return msgSendLogMapper.selectPage(new Page<>(pageNum, pageSize),
+                Wrappers.<MsgSendLog>lambdaQuery()
+                        .eq(status != null && !status.isBlank(), MsgSendLog::getStatus, status)
+                        .orderByDesc(MsgSendLog::getSendTime)
+                        .orderByDesc(MsgSendLog::getId));
+    }
+
+    @Override
+    public List<MsgSendLog> recentSubscriptionFailures(LocalDateTime since, int limit) {
+        return msgSendLogMapper.selectPage(new Page<>(1, limit),
+                        Wrappers.<MsgSendLog>lambdaQuery()
+                                .eq(MsgSendLog::getStatus, STATUS_FAIL)
+                                .isNotNull(MsgSendLog::getSubscriptionId)
+                                .ge(MsgSendLog::getSendTime, since)
+                                .orderByDesc(MsgSendLog::getSendTime)
+                                .orderByDesc(MsgSendLog::getId))
+                .getRecords();
+    }
+
+    private static String describeReceivers(List<String> receivers, List<String> invalidReceivers,
+                                            String detailSuffix) {
         StringBuilder detail = new StringBuilder("收件人：")
                 .append(receivers.isEmpty() ? "无" : String.join("，", receivers));
         if (!invalidReceivers.isEmpty()) {
             detail.append("；已跳过格式不合法的地址：")
                     .append(String.join("，", invalidReceivers));
+        }
+        if (detailSuffix != null && !detailSuffix.isBlank()) {
+            detail.append("；").append(detailSuffix);
         }
         return detail.toString();
     }

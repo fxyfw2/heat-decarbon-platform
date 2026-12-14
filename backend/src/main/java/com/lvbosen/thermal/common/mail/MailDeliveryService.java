@@ -3,6 +3,7 @@ package com.lvbosen.thermal.common.mail;
 import jakarta.mail.internet.MimeMessage;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
@@ -33,21 +34,26 @@ public class MailDeliveryService {
     }
 
     /**
-     * 同步投递 HTML 邮件；返回结果而不是抛异常。
+     * 同步投递 HTML 邮件；返回结果而不是抛异常。带附件时构建 multipart 消息。
      */
     public MailDeliveryResult deliver(MailMessage message) {
         int receiverCount = message.recipients().size();
         if (receiverCount == 0) {
             return MailDeliveryResult.failure(0, "未配置有效的收件人");
         }
+        MailMessage.Attachment attachment = message.attachment();
         try {
             MimeMessage mimeMessage = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(
-                    mimeMessage, false, StandardCharsets.UTF_8.name());
+                    mimeMessage, attachment != null, StandardCharsets.UTF_8.name());
             helper.setFrom(from);
             helper.setTo(message.recipients().toArray(String[]::new));
             helper.setSubject(message.subject());
             helper.setText(message.html(), true);
+            if (attachment != null) {
+                helper.addAttachment(attachment.fileName(),
+                        new ByteArrayResource(attachment.content()), attachment.contentType());
+            }
             mailSender.send(mimeMessage);
             log.info("邮件投递成功：subject={}, receivers={}", message.subject(), receiverCount);
             return MailDeliveryResult.success(receiverCount);

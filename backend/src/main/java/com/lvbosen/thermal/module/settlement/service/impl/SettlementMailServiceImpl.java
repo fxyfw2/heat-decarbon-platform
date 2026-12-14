@@ -3,6 +3,7 @@ package com.lvbosen.thermal.module.settlement.service.impl;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.lvbosen.thermal.common.api.ErrorCode;
 import com.lvbosen.thermal.common.exception.BusinessException;
+import com.lvbosen.thermal.common.mail.EmailAddresses;
 import com.lvbosen.thermal.common.mail.MailDeliveryResult;
 import com.lvbosen.thermal.common.mail.MailDeliveryService;
 import com.lvbosen.thermal.common.mail.MailMessage;
@@ -25,10 +26,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
-import java.util.regex.Pattern;
 
 /**
  * 结算单邮件发送实现。
@@ -45,11 +43,6 @@ public class SettlementMailServiceImpl implements SettlementMailService {
     private static final String LOG_MODULE = "账单结算";
 
     private static final String ACTION_SEND = "结算单邮件发送";
-
-    private static final Pattern EMAIL_PATTERN =
-            Pattern.compile("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
-
-    private static final String RECEIVER_SEPARATOR = "[,，;；\\s]+";
 
     private final BizSettlementMapper settlementMapper;
 
@@ -72,15 +65,9 @@ public class SettlementMailServiceImpl implements SettlementMailService {
         SettlementPreviewVO sheet = snapshotCodec.read(entity.getSnapshotJson());
 
         List<String> configured = loadConfiguredReceivers();
-        List<String> receivers = new ArrayList<>();
-        List<String> invalidReceivers = new ArrayList<>();
-        for (String address : configured) {
-            if (EMAIL_PATTERN.matcher(address).matches()) {
-                receivers.add(address);
-            } else {
-                invalidReceivers.add(address);
-            }
-        }
+        EmailAddresses.Partition partition = EmailAddresses.partition(configured);
+        List<String> receivers = partition.valid();
+        List<String> invalidReceivers = partition.invalid();
 
         SettlementSendResultVO result = new SettlementSendResultVO();
         result.setSettlementId(entity.getId());
@@ -150,17 +137,9 @@ public class SettlementMailServiceImpl implements SettlementMailService {
     private List<String> loadConfiguredReceivers() {
         List<SysParam> params = sysParamMapper.selectList(Wrappers.<SysParam>lambdaQuery()
                 .eq(SysParam::getParamKey, SettlementConstants.PARAM_MAIL_RECEIVERS));
-        if (params.isEmpty() || params.get(0).getParamValue() == null) {
+        if (params.isEmpty()) {
             return List.of();
         }
-        String raw = params.get(0).getParamValue().trim();
-        if (raw.isEmpty()) {
-            return List.of();
-        }
-        return Arrays.stream(raw.split(RECEIVER_SEPARATOR))
-                .map(String::trim)
-                .filter(address -> !address.isEmpty())
-                .distinct()
-                .toList();
+        return EmailAddresses.split(params.get(0).getParamValue());
     }
 }

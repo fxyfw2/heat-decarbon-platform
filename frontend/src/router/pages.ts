@@ -31,7 +31,6 @@ export const MODULE_META: ModuleMeta[] = [
   { key: 'subscription', title: '报表订阅', icon: Message, order: 7 }
 ]
 
-const ModulePlaceholder = () => import('@/views/common/ModulePlaceholderView.vue')
 const OverviewView = () => import('@/views/overview/OverviewView.vue')
 const SettlementQueryView = () => import('@/views/settlement/SettlementQueryView.vue')
 const SettlementSettleView = () => import('@/views/settlement/SettlementSettleView.vue')
@@ -45,6 +44,7 @@ const AlarmView = () => import('@/views/ops/alarm/AlarmView.vue')
 const WorkOrderView = () => import('@/views/ops/workorder/WorkOrderView.vue')
 const DeviceHealthView = () => import('@/views/ops/health/DeviceHealthView.vue')
 const CarbonView = () => import('@/views/carbon/CarbonView.vue')
+const SubscriptionView = () => import('@/views/subscription/SubscriptionView.vue')
 const ForbiddenView = () => import('@/views/error/ForbiddenView.vue')
 const NotFoundView = () => import('@/views/error/NotFoundView.vue')
 
@@ -134,7 +134,7 @@ export const PAGE_ROUTES: RouteRecordRaw[] = [
   {
     path: 'subscription',
     name: 'subscription',
-    component: ModulePlaceholder,
+    component: SubscriptionView,
     meta: { title: '报表订阅', permission: 'subscription:view', module: 'subscription', navOrder: 1 }
   },
   {

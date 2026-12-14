@@ -89,7 +89,7 @@ npm run dev
 
 口令在库内以 BCrypt（cost=10）散列保存。演示账号仅用于软著审查与本地演示，生产部署必须删除或修改口令。
 
-## 已实现接口（第一至十八批）
+## 已实现接口（第一至十九批）
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
@@ -126,6 +126,14 @@ npm run dev
 | GET | `/api/v1/carbon/trend` | 统计年度 1 至 12 月的供热量、减碳量与基准/实际排放，无数据月份标记 `hasData=false` |
 | GET | `/api/v1/carbon/benchmark` | 12 个月实际能效与行业均值/先进值，以及当月四维雷达 |
 | POST | `/api/v1/carbon/report/export` | 导出年度减碳报告 Excel，含年度指标、月度趋势与能效雷达，文件名含年份 |
+| GET | `/api/v1/subscription` | 订阅列表：模板、接收人、周期、格式、启停与最近发送结果 |
+| POST | `/api/v1/subscription` | 新建订阅，多人邮箱与周期（每日/每周/每月/自定义 Cron） |
+| PUT | `/api/v1/subscription/{id}` | 编辑订阅，接收人整份替换，保存后回显与提交内容一致 |
+| DELETE | `/api/v1/subscription/{id}` | 删除订阅（逻辑删除），历史发送日志保留 |
+| POST | `/api/v1/subscription/{id}/toggle` | 启停订阅，停用后不再参与定时扫描 |
+| POST | `/api/v1/subscription/{id}/send` | 立即发送一次报表，写一条发送日志并按策略重试 |
+| GET | `/api/v1/subscription/send-logs` | 发送日志分页，支持 SUCCESS / FAIL 状态筛选 |
+| GET | `/api/v1/subscription/reminders` | 站内提醒：最近 7 天订阅发送的最终失败记录 |
 | GET | `/api/v1/config/electricity-price` | 按月分页查询电价版本，含生效日期、五段电价与更新时间 |
 | POST | `/api/v1/config/electricity-price` | 新增电价版本，同月可多版本，生效日期唯一 |
 | PUT | `/api/v1/config/electricity-price/{id}` | 编辑电价版本，月份与生效日期不可变更，被引用时拒绝 |
@@ -158,7 +166,7 @@ npm run dev
 
 统一响应结构为 `{ code, message, data }`，`code = 0` 表示成功，`data` 始终输出（无数据时为 `null`）；分页体为 `{ pageNum, pageSize, total, records }`。认证失败、账号停用、令牌过期分别返回 `40104`、`40105`、`40103`。
 
-`/api/v1/health` 为部署探活补充接口，不在设计文档 §6 的认证分组内；`/api/v1/alarm/unprocessed-count`、`GET /api/v1/alarm/stats` 与 `POST /api/v1/alarm/suppress/{id}/cancel` 是报警记录页的补充接口，设计文档 §6.2 的报警分组只列了实时/历史、确认/忽略与抑制的新增查询，六项统计卡、铃铛计数与取消抑制需要额外端点，均仅持有 `ops:alarm`（写操作另需 `ops:alarm:handle`）的账号可访问；`GET /api/v1/workorder/stats`、`GET /api/v1/workorder/devices`、`GET /api/v1/workorder/{id}` 与工单附件上传/预览/删除是维保工单页的补充接口，设计文档 §6.2 的工单分组只列了建单、看板、接单/开始处理与归档，四项统计卡、建单设备下拉、详情、提交验收、退回与附件需要额外端点；工单写操作需 `ops:workorder:manage`，读操作需 `ops:workorder`；归档按 `GLOSSARY.md` 统一为“已闭环”，接口名使用 `close`；`GET /api/v1/health/summary`、`GET /api/v1/health/list`、`GET /api/v1/health/{deviceId}/detail` 与 `POST /api/v1/health/{deviceId}/convert` 是设备健康页的四个接口，设计文档 §6.2 未列出设备健康分组，查询需 `ops:health`、转单需 `ops:health:convert`；`GET /api/v1/monitor/mode` 是实时通道的兜底接口，§6.2 只列了 `POST /monitor/mode`；`GET /api/v1/monitor/scene` 是 3D 组态首屏快照的补充接口，§6.2 未列出；`GET /api/v1/settlement/{id}` 是正式单据详情补充接口，§6.2 的结算分组只列了生成、列表与发送邮件，历史回查与再次打印需要读取单张单据；`GET /api/v1/carbon/yearly`、`GET /api/v1/carbon/trend`、`GET /api/v1/carbon/benchmark` 与 `POST /api/v1/carbon/report/export` 与设计文档 §6.2 的 `/carbon/*` 分组一致，查询需 `carbon:view`、导出需 `carbon:export`。实时通道消息形如：
+`/api/v1/health` 为部署探活补充接口，不在设计文档 §6 的认证分组内；`/api/v1/alarm/unprocessed-count`、`GET /api/v1/alarm/stats` 与 `POST /api/v1/alarm/suppress/{id}/cancel` 是报警记录页的补充接口，设计文档 §6.2 的报警分组只列了实时/历史、确认/忽略与抑制的新增查询，六项统计卡、铃铛计数与取消抑制需要额外端点，均仅持有 `ops:alarm`（写操作另需 `ops:alarm:handle`）的账号可访问；`GET /api/v1/workorder/stats`、`GET /api/v1/workorder/devices`、`GET /api/v1/workorder/{id}` 与工单附件上传/预览/删除是维保工单页的补充接口，设计文档 §6.2 的工单分组只列了建单、看板、接单/开始处理与归档，四项统计卡、建单设备下拉、详情、提交验收、退回与附件需要额外端点；工单写操作需 `ops:workorder:manage`，读操作需 `ops:workorder`；归档按 `GLOSSARY.md` 统一为“已闭环”，接口名使用 `close`；`GET /api/v1/health/summary`、`GET /api/v1/health/list`、`GET /api/v1/health/{deviceId}/detail` 与 `POST /api/v1/health/{deviceId}/convert` 是设备健康页的四个接口，设计文档 §6.2 未列出设备健康分组，查询需 `ops:health`、转单需 `ops:health:convert`；`GET /api/v1/monitor/mode` 是实时通道的兜底接口，§6.2 只列了 `POST /monitor/mode`；`GET /api/v1/monitor/scene` 是 3D 组态首屏快照的补充接口，§6.2 未列出；`GET /api/v1/settlement/{id}` 是正式单据详情补充接口，§6.2 的结算分组只列了生成、列表与发送邮件，历史回查与再次打印需要读取单张单据；`GET /api/v1/carbon/yearly`、`GET /api/v1/carbon/trend`、`GET /api/v1/carbon/benchmark` 与 `POST /api/v1/carbon/report/export` 与设计文档 §6.2 的 `/carbon/*` 分组一致，查询需 `carbon:view`、导出需 `carbon:export`；`GET/POST /api/v1/subscription`、`PUT/DELETE /api/v1/subscription/{id}`、`POST /api/v1/subscription/{id}/send` 与 `GET /api/v1/subscription/send-logs` 对应设计文档 §6.2 的订阅分组（编辑与删除按项目其余配置模块的习惯带主键），`POST /api/v1/subscription/{id}/toggle` 与 `GET /api/v1/subscription/reminders` 是启停与失败提醒的补充端点；查询需 `subscription:view`，写操作需 `subscription:manage`。实时通道消息形如：
 
 ```json
 {
@@ -218,8 +226,8 @@ npm run dev
 6. **表结构先行**：39 张表在骨架票一次性落地；设备、测点、测点历史值/最新值已随分时能耗票接入实体与 Mapper，分时能耗日/月聚合由 `TimeSharingEnergyMapper` 直接读写，能耗数据宽表由 `DeviceEnergyMapper` 直接读写 `stat_device_energy`，运行数据由 `RunDataMapper` 直接读写 `stat_run_data`（上述聚合表均为派生数据，不建实体），其余非认证表由后续功能票逐张补齐。
 7. **Swagger/OpenAPI 公开**：开发环境放行 `/v3/api-docs/**` 与 `/swagger-ui/**`，方便静态审查；生产部署应通过网关或配置关闭。
 8. **JWT 默认密钥**：`application.yml` 中的默认值仅供本地演示，生产必须通过 `JWT_SECRET` 覆盖为随机强密钥。
-9. **导航壳与页面骨架**：`/` 重定向至运行总览 `/overview`；14 个业务页面已接入路由、菜单与权限校验，尚未实现业务内容的页面以统一占位卡呈现，由后续功能票逐页替换。
-10. **业务种子分批**：`db/data.sql` 当前覆盖角色、权限、演示账号、通用参数（含结算单邮件收件人）、2026-08 至 2026-11 的分时电价（2026-10 含两个版本，对应原型图同月两行）、电锅炉运行时段（13:50-22:00 停运、22:00-13:50 运行，与原型一致），以及 7 类设备、17 台设备、34 个测点（9 个电量、1 个热量、6 个流量、5 个温度、3 个压力、9 个功率、1 个液位）、四个月逐小时测点历史值、日/月分时能耗聚合、设备能耗宽表与运行数据聚合（后两者均为时/日/月三种粒度）、2026 年四项行业能效基准（前三项供总览与碳排对标，REDUCTION 为碳排年度目标）、热泵与电锅炉主机各一条最新健康评估，以及 SCOP 改造前基准参数；3D 组态票补充 G/H 区板式换热器、备用热泵 HP-002 与 20 个瞬时测点，瞬时测点只回填最新值、不参与小时聚合；工单、其余设备的健康评估与订阅等种子由对应功能票追加；优化调度票补充蓄热效率、热泵 COP、蒸汽焓值与电锅炉效率四个调度参数，回填 2026-11-29、2026-11-30 与 2026-12-01 三日 96 点负荷预测，写入 2026-11-30 的六条待确认策略与 2026-11-29 的 T+1 回看记录；报警记录票补充 12 条告警（8 条已处理、3 条处理中、1 条未处理）与 2 条设备级抑制记录（1 条窗口生效中、1 条窗口已过期）；维保工单票补充 26 条 2026-11 工单（待接单 1、处理中 2、待验收 1、已闭环 22；手动 14、健康预警 6、告警转工单 6；22 条闭环成本合计 127.6h，平均 5.8h；未闭环超时 2 条）；工单流转票追加 102 条流转记录（26 创建、25 接单、24 提交验收、22 闭环、4 开始处理、1 退回，26 号工单演示退回后重新提交），附件不灌种子。能效碳排票补充余热回收占比参数（`waste.heat.ratio` = 0.30）与 2026-08 至 2026-11 的月度能效、碳排放聚合种子（由日聚合与运行小时行按月汇总，供热量、减碳量与余热回收贡献可直接由这四行求和，系统能效按年度总量重算）。
+9. **导航壳与页面**：`/` 重定向至运行总览 `/overview`；14 个业务页面已全部接入路由、菜单与权限校验并实现业务内容，骨架期的占位卡组件已删除。菜单由 `router/pages.ts` 的页面路由派生，按 `sys_permission` 的权限码过滤。
+10. **业务种子分批**：`db/data.sql` 当前覆盖角色、权限、演示账号、通用参数（含结算单邮件收件人）、2026-08 至 2026-11 的分时电价（2026-10 含两个版本，对应原型图同月两行）、电锅炉运行时段（13:50-22:00 停运、22:00-13:50 运行，与原型一致），以及 7 类设备、17 台设备、34 个测点（9 个电量、1 个热量、6 个流量、5 个温度、3 个压力、9 个功率、1 个液位）、四个月逐小时测点历史值、日/月分时能耗聚合、设备能耗宽表与运行数据聚合（后两者均为时/日/月三种粒度）、2026 年四项行业能效基准（前三项供总览与碳排对标，REDUCTION 为碳排年度目标）、热泵与电锅炉主机各一条最新健康评估，以及 SCOP 改造前基准参数；3D 组态票补充 G/H 区板式换热器、备用热泵 HP-002 与 20 个瞬时测点，瞬时测点只回填最新值、不参与小时聚合；工单、其余设备的健康评估与订阅种子由对应功能票追加（现已补齐）；优化调度票补充蓄热效率、热泵 COP、蒸汽焓值与电锅炉效率四个调度参数，回填 2026-11-29、2026-11-30 与 2026-12-01 三日 96 点负荷预测，写入 2026-11-30 的六条待确认策略与 2026-11-29 的 T+1 回看记录；报警记录票补充 12 条告警（8 条已处理、3 条处理中、1 条未处理）与 2 条设备级抑制记录（1 条窗口生效中、1 条窗口已过期）；维保工单票补充 26 条 2026-11 工单（待接单 1、处理中 2、待验收 1、已闭环 22；手动 14、健康预警 6、告警转工单 6；22 条闭环成本合计 127.6h，平均 5.8h；未闭环超时 2 条）；工单流转票追加 102 条流转记录（26 创建、25 接单、24 提交验收、22 闭环、4 开始处理、1 退回，26 号工单演示退回后重新提交），附件不灌种子。能效碳排票补充余热回收占比参数（`waste.heat.ratio` = 0.30）与 2026-08 至 2026-11 的月度能效、碳排放聚合种子（由日聚合与运行小时行按月汇总，供热量、减碳量与余热回收贡献可直接由这四行求和，系统能效按年度总量重算）。报表订阅票补充 6 条订阅、17 个接收人与 6 条发送日志：运行总览日报、用汽日报、系统能效周报、分时电费月报、能效碳排月报与设备健康月报（停用），最近发送时间与日志一一对应，周报演示“重试 1 次后成功”、健康月报演示“重试 2 次仍失败”；同时把骨架票预置的 `report.retry.interval.seconds` 由 300 调整为 1（同步重试，代码上限 10 秒），并新增 `report.schedule.grace.minutes`。
 11. **实时通道令牌经查询参数传递**：浏览器无法为 WebSocket 设置 `Authorization` 头，握手时通过 `?token=` 传递 JWT，由握手拦截器校验签名、有效期与登出黑名单；过滤器链放行 `/ws/**`。登出后服务端在下一次广播（不超过 5 秒）按 jti 黑名单断开该令牌建立的连接。该方式会把令牌写入代理访问日志，握手来源默认放开，生产应收紧来源白名单并考虑改用短期握手票据。
 12. **运行模式与调节模式为进程内状态**：控制权属于实时状态而非业务单据，单机部署下保存在内存中。运行总览票已实现切换接口：`POST /monitor/mode` 同时提交两个模式，服务端校验 `monitor:mode` 权限，成功后写 `sys_operation_log` 并立即通过 WebSocket 广播；前端在调用前做二次确认，无权限角色只看到只读标签。物理控制服务未接入，切换结果以进程内状态为准。顶部只显示实时连接状态，模式详情放在悬停提示中，避免与运行总览的状态与模式切换区重复。
 13. **告警铃铛计数与报警记录页同口径**：铃铛统计状态为 `UNHANDLED` 且未被有效抑制的告警，处理中（`PROCESSING`）不计入；是否被抑制以 `ops_alarm_suppress` 的生效期判定，抑制到期或被取消后自动恢复计数，不依赖 `ops_alarm.suppressed` 快照标记。该接口不在设计文档 §6 的报警分组内，仅 `ops:alarm` 权限可读，铃铛按 60 秒轮询，0 条时隐藏数字徽标并提示暂无告警；实时通道尚未推送计数，仍由轮询刷新。报警记录页在确认、忽略、新增或取消抑制后立即刷新铃铛，避免等待下一轮轮询（见第 29 条）。
@@ -256,6 +264,8 @@ npm run dev
 
 33. **能效碳排按月度聚合固化，年度指标由各月之和重算**：`CarbonMonthlyAggregateJob` 每日 02:20 重算当年 1 至 12 月，应用启动后再补跑一次；月份存在则按列更新，不删除后重建，重复执行不产生重复行，月内电量或运行数据任一侧缺失时跳过该月（避免把缺失供热当成 0 减碳），整年重算在同一事务内完成。月度结果落 `stat_monthly_efficiency` 与 `stat_carbon_accounting`：能效表系统电量只计热泵与循环泵，`system_cop = 供热量 ÷（系统电量 × 0.0036）`；碳排表基准燃气量 = 供热量 ÷ 0.03898 + 电锅炉产汽量 × 78/72 + 管网节约汽量 × 78/72，基准排放 = 燃气量 × 2.16 ÷ 1000，实际排放 =（热泵 + 循环泵 + 电锅炉）电量 × 0.5703 ÷ 1000，三者均保留 4 位，减碳量直接取舍入后的基准 − 实际，保证页面三个数可手工复算。年度供热量、减碳量与余热回收贡献等于各月之和，年度 COP 按年度总量重算而不是月度 COP 平均。余热回收贡献 = 月度供热量 × `waste.heat.ratio`（默认 0.30），`dev_point` 没有余热热量表，属口径假设（ADR-0014）。12 个月点位固定返回，无数据月份 `hasData=false` 且数值为空，前端以断点或空柱呈现；年度缺省取最新电量聚合日期的年份，年份超出 2000 至 2100 按参数错误拒绝。雷达四维为系统能效、热泵能效（当月供热量 ÷ 热泵电量折热）、电锅炉效率（额定功率最大的锅炉设备最新健康评估）与月度减碳量，目标值实时取 `cfg_industry_benchmark.target_value`（REDUCTION 年度目标 900 tCO₂ 按 1/12 折算为月度目标），修改配置后下一次刷新即生效；月度均值/先进值是聚合时点快照，只改基准不重跑聚合时趋势线仍显示旧快照。报告导出为 Excel 三表（年度指标、月度趋势、能效雷达），文件名 `年度减碳报告-yyyy.xlsx`，数据直接取页面同源 VO；设计文档 §4.6 要求 PDF，沿用 ADR-0008、ADR-0009 的无服务端 PDF 裁决，偏差记入 ADR-0014。种子由日聚合与运行小时行按月汇总出 2026-08 至 2026-11 四个月，故页面“年度”是年累计而非全年，设计文档的全年示意值不会出现在页面。前端页面与四张图拆在 `views/carbon/`，无 `carbon:export` 权限时导出按钮禁用并提示。
 
+34. **报表订阅按分钟扫描，失败同步重试并写发送日志**：订阅配置落 `msg_subscription` 与 `msg_subscription_receiver`，接收人一行一邮箱、`sort_no` 保序；新建与编辑时整份替换接收人行（旧行逻辑删除），列表按顺序回显，因此保存后与提交内容一致。模板（运行总览/供汽/系统能效/分时能耗/能效碳排/设备健康）、周期（每日/每周/每月/自定义 Cron）与格式（PDF/Excel）以枚举白名单校验；非自定义周期必须有 `HH:mm` 发送时刻，Cron 周期必须能被 Spring `CronExpression` 解析；接收人至少一人且逐个校验邮箱格式，保存与投递前各校验一次。定时任务每分钟扫描启用订阅，按周期推导最近应发时点（每日当天、每周本周一、每月 1 日、Cron 匹配当前分钟），只补发 `report.schedule.grace.minutes`（默认 10 分钟）内的时点，`last_send_time` 不早于应发时点即视为已完成；停用订阅不参与扫描，开关保存后即时生效；立即发送不受启停限制，用于验证配置。单实例用进程内标记防止 SMTP 超时跨分钟导致重入。失败按 `report.retry.times`（默认 2）同步重试，间隔取 `report.retry.interval.seconds`（默认 1 秒、上限 10 秒），一次发送动作只写一条 `msg_send_log`，记录实际接收人数、详情、`retry_count` 与最后一次失败原因；成功失败都回写最近发送时间与状态，失败不抛 500、也不中断后续定时时点。站内提醒不新增表、不伪造设备告警：`msg_send_log` 中 `subscription_id` 非空的 FAIL 记录即提醒条目，`GET /subscription/reminders` 返回最近 7 天最多 5 条，发送最终失败（含未配置收件人、报表生成失败与重试耗尽）另写一条“订阅发送失败提醒”操作日志。报表内容复用页面查询服务：运行总览取 `OverviewService`、供汽取 `RunDataService`、分时能耗取 `TimeSharingEnergyService`、系统能效与碳排取 `CarbonQueryService`、设备健康取 `DeviceHealthQueryService`；区间按周期取最近一个完整周期，系统能效与碳排取统计年度累计，运行总览与设备健康沿用各自锚点。正文由 `SubscriptionReportHtmlBuilder` 渲染，Excel 订阅附加 EasyExcel 生成的 xlsx（汇总 + 明细两页），PDF 订阅按 ADR-0008/0009 以 HTML 正文投递并在日志注明；`MailMessage` 增加可选附件，`MailDeliveryService` 有附件时构建 multipart，结算单不受影响。前端 `views/subscription/` 提供说明条、失败提醒、订阅列表（启停开关、立即发送、编辑、删除）与发送日志（状态筛选、分页），无 `subscription:manage` 权限时只读。偏差：PDF 无附件、提醒无已读状态、重启不补发超窗时点、单实例重入保护，均记入 ADR-0015。
+
 ## 静态自检清单
 
 - 页面字段 ↔ 接口字段 ↔ 表字段三方对齐；
@@ -286,6 +296,10 @@ npm run dev
 - 健康预警转单 ↔ `ops_work_order.order_source = HEALTH_WARNING` ↔ 初始 `PENDING` 一致，已有未闭环健康工单时拒绝重复派单；转单权限 `ops:health:convert` 与查询权限 `ops:health` 分离；
 - 年度四项指标 ↔ `stat_monthly_efficiency` 与 `stat_carbon_accounting` 各月之和 ↔ 趋势图点位一致（系统能效按年度总量重算，不取月度平均），减碳量 = 基准排放 − 实际排放；月度无数据时为 `null` 而非 0；
 - 能效三线 ↔ 月度聚合快照 ↔ `cfg_industry_benchmark` 对齐，雷达目标值取自基准表且可配置；报告三张表 ↔ 页面 VO ↔ 文件名年份一致，导出与页面同源；
+- 订阅列表 ↔ `msg_subscription` 与 `msg_subscription_receiver` ↔ `SubscriptionVO` 对齐，接收人回显顺序取 `sort_no`，保存后与提交内容一致；停用订阅不进入定时扫描；
+- 周期与应发时点 ↔ `SubscriptionSchedule` ↔ `last_send_time` 防重一致，补发宽限 ↔ `report.schedule.grace.minutes`，重试次数/间隔 ↔ `report.retry.*` ↔ 日志 `retry_count`；
+- 六类模板 ↔ 对应页面查询服务 ↔ 报表文档字段一致，前后端模板/周期/格式编码对齐；PDF 以 HTML 正文投递、Excel 附件含汇总与明细两页；
+- 失败提醒 ↔ `msg_send_log` 的 FAIL 记录 ↔ 订阅页顶部提示条一致，不新增消息表、不写设备告警；
 - 路由可达性与角色过滤；
 - 后端分层依赖方向（Controller → Service → Mapper，Entity 不出现在接口出入参）；
 - 前端 `vue-tsc --noEmit`、后端 `mvn -q -DskipTests compile`（需在具备依赖的环境中执行）。
@@ -310,5 +324,5 @@ npm run dev
 - [x] 16 工单流转与附件（issue #17）
 - [x] 17 设备健康（issue #18）
 - [x] 18 能效碳排（issue #19）
-- [ ] 19 报表订阅
+- [x] 19 报表订阅（issue #20）
 - [ ] 20 软著材料
